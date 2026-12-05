@@ -16206,7 +16206,7 @@ class V36(commands.Cog):
         e.set_footer(text="td!gunluk • td!haftalik • td!calis • td!servetsira")
         await ctx.send(embed=e, allowed_mentions=NO_PING)
 
-    @commands.hybrid_command(name="servetsira", aliases=["globalzengin", "globaltop"])
+    @commands.hybrid_command(name="servetsira", aliases=["globalzengin"])
     @commands.guild_only()
     async def servetsira(self, ctx):
         """🌍 Küresel servet sıralaması (◀ ▶ sayfalı)"""
@@ -26516,7 +26516,7 @@ from discord.ext import commands
 G = {}
 DOSYA = "veri_v41.json"
 DURUM = {"kirli": False}
-veri = {"kanal": {}, "son": {}, "kayit": {}, "sayac": 0}      # kanal: {sunucu_id: kanal_id}, son: {kullanici_id: zaman}
+veri = {"kanal": {}, "son": {}, "kayit": {}, "sayac": 0, "kapali": []}      # kanal: {sunucu_id: kanal_id}, son: {kullanici_id: zaman}
 
 REKLAM_BEKLEME = 86400          # Ultra üye: günde 1 reklam
 METIN_MIN, METIN_MAX = 15, 500
@@ -26587,21 +26587,50 @@ def davet_kodu(metin):
     return m.group(1) if m else None
 
 
+SOHBET_AD = re.compile(r"sohbet|chat|genel|general|muhabbet|konus|konuş|lounge|ana-?kanal|main", re.I)
+YASAK_AD = re.compile(r"kural|rule|duyuru|announce|log|bot|komut|command|giris|giriş|welcome|hosgeldin|hoşgeldin|ticket|bilet|destek|"
+                      r"reklam|ad(s|vert)|partner|yetkili|staff|mod|admin|oy|vote|sayi|sayı|count|selam|boost|rol|role|verify|dogrula|doğrula", re.I)
+
+
+def kanal_sec(g):
+    """Reklamın düşeceği kanal: sunucunun seçtiği kanal varsa o; yoksa herkese açık, botun yazabildiği
+    sohbet kanalları arasında en son mesaj atılan (en aktif); sohbet adlı kanal yoksa herkese açık en aktif kanal."""
+    cid = veri["kanal"].get(str(g.id))
+    ch = g.get_channel(int(cid)) if cid else None
+    if isinstance(ch, discord.TextChannel):
+        izin = ch.permissions_for(g.me)
+        if izin.view_channel and izin.send_messages and izin.embed_links:
+            return ch
+    adaylar = []
+    for c in g.text_channels:
+        if c.is_nsfw() or YASAK_AD.search(c.name):
+            continue
+        if not c.permissions_for(g.default_role).view_channel:
+            continue
+        if c.permissions_for(g.default_role).send_messages is False:           # salt-okunur (duyuru/kural) kanallar olmaz
+            continue
+        izin = c.permissions_for(g.me)
+        if not (izin.view_channel and izin.send_messages and izin.embed_links):
+            continue
+        adaylar.append((c, c.last_message_id or 0))
+    if not adaylar:
+        return None
+    sohbet = [x for x in adaylar if SOHBET_AD.search(x[0].name)]
+    havuz = sohbet or adaylar
+    return max(havuz, key=lambda x: x[1])[0]
+
+
 def hedefler(bot, haric_gid=None):
-    """Reklam kanalı ayarlamış, botun gönderebildiği (sunucu, kanal) çiftleri."""
+    """Botun bulunduğu TÜM sunucular için (sunucu, kanal) çiftleri. Kanal otomatik seçilir. Sadece reklamı kapatanlar ve kara listedekiler atlanır."""
     kara = (v29().veri.get("kara_sunucu", {}) if v29() else {})
     sonuc = []
-    for gid, cid in list(veri["kanal"].items()):
-        if haric_gid is not None and int(gid) == haric_gid:
+    for g in list(bot.guilds):
+        if haric_gid is not None and g.id == haric_gid:
             continue
-        if gid in kara:
+        if str(g.id) in kara or g.id in kara or g.id in veri["kapali"]:
             continue
-        g = bot.get_guild(int(gid))
-        ch = g.get_channel(int(cid)) if g else None
-        if not isinstance(ch, discord.TextChannel):
-            continue
-        izin = ch.permissions_for(g.me)
-        if izin.send_messages and izin.embed_links:
+        ch = kanal_sec(g)
+        if ch is not None:
             sonuc.append((g, ch))
     return sonuc
 
@@ -26659,12 +26688,20 @@ class V41Cog(commands.Cog):
     @commands.guild_only()
     @commands.has_permissions(manage_guild=True)
     async def reklamkanal(self, ctx, secim: str = ""):
-        """📢 Bu sunucuda reklamların düşeceği kanalı ayarla (Sunucuyu Yönet)"""
+        """📢 Reklam kanalını göster / elle seç / kapat (varsayılan: otomatik en aktif sohbet kanalı) (Sunucuyu Yönet)"""
         gid = str(ctx.guild.id)
         if secim.lower() in ("kapat", "off", "sil", "kaldir", "kaldır"):
             veri["kanal"].pop(gid, None)
+            if ctx.guild.id not in veri["kapali"]:
+                veri["kapali"].append(ctx.guild.id)
             kaydet()
-            return await ctx.send("🔕 Reklam kanalı kapatıldı, bu sunucuya reklam ve bot duyuruları gelmeyecek.")
+            return await ctx.send("🔕 Bu sunucuya artık reklam ve bot duyuruları gelmeyecek. Tekrar açmak için `td!reklamkanal ac`.")
+        if secim.lower() in ("ac", "aç", "on", "otomatik"):
+            veri["kapali"] = [x for x in veri["kapali"] if x != ctx.guild.id]
+            veri["kanal"].pop(gid, None)
+            kaydet()
+            k = kanal_sec(ctx.guild)
+            return await ctx.send(f"✅ Reklamlar açık. Otomatik seçilen kanal: {k.mention if k else '**uygun kanal bulunamadı**'}")
         if secim:
             try:
                 kanal = await commands.TextChannelConverter().convert(ctx, secim)
@@ -26674,11 +26711,16 @@ class V41Cog(commands.Cog):
             if not (izin.view_channel and izin.send_messages and izin.embed_links):
                 return await ctx.send(f"❌ {kanal.mention} kanalında **Mesaj Gönder** ve **Bağlantı Yerleştir** yetkim yok.")
             veri["kanal"][gid] = kanal.id
+            veri["kapali"] = [x for x in veri["kapali"] if x != ctx.guild.id]
             kaydet()
             return await ctx.send(f"✅ Reklam kanalı: {kanal.mention}. Ultra üyelerin reklamları ve bot sahibinin duyuruları buraya düşecek. Kapatmak için `td!reklamkanal kapat`.")
-        cid = veri["kanal"].get(gid)
-        await ctx.send(f"📢 Reklam kanalı: {f'<#{cid}>' if cid else '**kapalı**'}\n"
-                       "Ayarla: `td!reklamkanal #kanal` • Kapat: `td!reklamkanal kapat`")
+        if ctx.guild.id in veri["kapali"]:
+            durum = "**kapalı**"
+        else:
+            k = kanal_sec(ctx.guild)
+            durum = (k.mention if k else "**uygun kanal yok**") + (" (senin seçtiğin)" if veri["kanal"].get(gid) else " (otomatik: en aktif sohbet kanalı)")
+        await ctx.send(f"📢 Reklam kanalı: {durum}\n"
+                       "Elle seç: `td!reklamkanal #kanal` • Otomatiğe dön: `td!reklamkanal ac` • Kapat: `td!reklamkanal kapat`")
 
     @commands.command(name="reklam", usage="<yazı + sunucu davet linki>")
     @commands.guild_only()
@@ -26730,7 +26772,7 @@ class V41Cog(commands.Cog):
             url = inv.url
         hedef_listesi = hedefler(self.bot, haric_gid=ctx.guild.id)
         if not hedef_listesi:
-            return await ctx.send("📭 Henüz reklam kanalı ayarlayan sunucu yok, gönderecek yer bulamadım.")
+            return await ctx.send("📭 Reklam gönderebileceğim uygun bir sunucu/kanal bulamadım.")
         g = ctx.guild
         e = discord.Embed(title=f"📢 {g.name}", description=govde, color=0x5865F2, url=url)
         if g.icon:
@@ -26766,19 +26808,19 @@ class V41Cog(commands.Cog):
                 description=f"**{discord.utils.escape_markdown(g.name)}** (`{g.id}`) • <@{uid}> (`{uid}`)\n"
                             f"{ok} sunucuya gitti.\n\n{govde[:600]}\n\nSilmek için: `td!reklamsil {rid}`"))
 
-    @commands.command(name="duyuru", usage="<duyuru yazısı>")
+    @commands.command(name="reklamduyuru", usage="<duyuru yazısı>")
     @commands.is_owner()
-    async def duyuru(self, ctx, *, metin: str = ""):
-        """📣 (Bot sahibi) Reklam kanalı ayarlayan tüm sunuculara duyuru (ya da kendi reklamın) gönder"""
+    async def reklamduyuru(self, ctx, *, metin: str = ""):
+        """📣 (Bot sahibi) Botun bulunduğu tüm sunuculara (en aktif sohbet kanalına) duyuru (ya da kendi reklamın) gönder"""
         metin = metin.strip().replace("@everyone", "everyone").replace("@here", "here")
         if not metin:
-            return await ctx.send("📣 Kullanım: `td!duyuru <yazı>` — reklam kanalı ayarlayan tüm sunuculara gider.")
+            return await ctx.send("📣 Kullanım: `td!reklamduyuru <yazı>` — botun bulunduğu tüm sunucuların en aktif sohbet kanalına gider.")
         if len(metin) > 1800:
             return await ctx.send("❌ Duyuru en fazla 1800 karakter olabilir.")
         hedef_listesi = hedefler(self.bot)
         toplam = len(self.bot.guilds)
         if not hedef_listesi:
-            return await ctx.send("📭 Henüz reklam kanalı ayarlayan sunucu yok.")
+            return await ctx.send("📭 Duyuru gönderebileceğim uygun bir sunucu/kanal bulamadım.")
         e = discord.Embed(title="📣 THEDLAXBOT Duyuru", description=metin, color=0xF1C40F)
         e.set_footer(text="Bot sahibinden duyuru • Almak istemiyorsan: td!reklamkanal kapat")
         onay = OnayGorunumu(ctx.author.id)
@@ -26794,7 +26836,7 @@ class V41Cog(commands.Cog):
             veri["kayit"].pop(eski, None)
         kaydet()
         await ctx.send(f"✅ Duyuru **{ok}/{toplam}** sunucuya ulaştı • {hata_sayi} sunucuya gönderilemedi • "
-                       f"{toplam - len(hedef_listesi)} sunucu reklam kanalı ayarlamamış.\nSilmek için: `td!reklamsil {rid}`")
+                       f"{toplam - len(hedef_listesi)} sunucuda uygun kanal yok ya da reklamı kapatmış.\nSilmek için: `td!reklamsil {rid}`")
 
     @commands.command(name="reklamsil", usage="[reklam ID]")
     @commands.is_owner()
@@ -26835,9 +26877,9 @@ async def kur(bot, g):
     ek = g.get("EK_KATEGORILER")
     if ek is not None:
         ek["📢 Sunucu Reklamı (v4.1)"] = [
-            "`reklamkanal [#kanal|kapat]` Bu sunucuda reklamların düşeceği kanalı ayarla (Sunucuyu Yönet)",
+            "`reklamkanal [#kanal|ac|kapat]` Reklam kanalını göster/elle seç/kapat; ayarlamazsan otomatik en aktif sohbet kanalı (Sunucuyu Yönet)",
             "`reklam <yazı + davet linki>` Sunucunu reklam et: sadece Ultra üyeler ve bot sahibi, günde 1",
-            "`duyuru <yazı>` Reklam kanalı ayarlayan tüm sunuculara duyuru gönder (bot sahibi)",
+            "`reklamduyuru <yazı>` Botun bulunduğu tüm sunuculara (en aktif sohbet kanalına) duyuru gönder (bot sahibi)",
             "`reklamsil [ID]` Reklamı/duyuruyu tüm sunuculardan sil (bot sahibi)",
         ]
 '''
