@@ -3150,11 +3150,11 @@ async def seviye_duyur(guild, uye, seviye, kanal):
     s = sa(guild.id)["seviye"]
     if s["mod"] == "kapali":
         return
-    metin = f"🎉 {uye.mention} **{seviye}. seviyeye** yükseldi! {rutbe_yazi(seviye)} (+{para(seviye * 25)} 🪙)\n🌍 Seviyen tüm sunucularda geçerli."
+    metin = f"🎉 {uye.mention} **{seviye}. seviyeye** yükseldi! {rutbe_yazi(seviye)} (+{para(seviye * 25)} 🪙)\n🌍 Seviyen tüm sunucularda geçerli. 🏆 Sezon durumun için `td!gsezon` yaz."
     izin = discord.AllowedMentions(users=[uye])
     if s["mod"] == "dm":
         try:
-            await uye.send(f"🎉 **{guild.name}** sunucusunda **{seviye}. seviyeye** yükseldin! {rutbe_yazi(seviye)} (+{para(seviye * 25)} 🪙) Seviyen tüm sunucularda geçerli.")
+            await uye.send(f"🎉 **{guild.name}** sunucusunda **{seviye}. seviyeye** yükseldin! {rutbe_yazi(seviye)} (+{para(seviye * 25)} 🪙) Seviyen tüm sunucularda geçerli. Sezon durumun için `td!gsezon` yaz.")
         except discord.HTTPException:
             pass
         return
@@ -28180,7 +28180,7 @@ DURUM = {"kirli": False}
 G = {}
 
 veri = {"gorev": {}, "seri": {}, "dm_kapali": [], "dm_hata": {}, "gorulen": {}, "kuyruk": [], "son_gun": "",
-        "tohum": False, "env": {}, "sezon": 1}
+        "tohum": False, "env": {}, "kaz": {}}
 
 GOREV_SAYISI = 5               # her gün kişiye verilen görev sayısı
 TUM_GOREV_BONUS = 1500         # hepsini bitirince ekstra altın (+ seri x 100, en fazla 10 gün)
@@ -28413,6 +28413,60 @@ async def satin_al(uid, no):
     return True, yazi
 
 
+# ======================================================================= PASİF KAZANÇ
+# Herkes her şeyden küçük miktarda altın kazanır. tür: (ödül aralığı, günlük tavan, aynı türden iki ödül arası bekleme sn)
+KAZANC = {
+    "mesaj": ((4, 12), 1200, 45),
+    "komut": ((2, 4), 150, 10),
+    "tepki": ((1, 3), 60, 20),
+    "ses": ((3, 3), 600, 0),             # sesli kanalda dakika başına (n = dakika)
+    "ai": ((4, 8), 200, 20),
+}
+KAZANC_AD = {"mesaj": "💬 Mesaj", "komut": "⌨️ Komut", "tepki": "😀 Tepki", "ses": "🔊 Sesli kanal", "ai": "🤖 Yapay zeka"}
+PREMIUM_KAZANC = {1: 1.25, 2: 1.5, 3: 2.0}
+
+
+def kaz_carpan(uid):
+    try:
+        if m("v36").global_premium(uid):
+            return PREMIUM_KAZANC.get(m("v20").veri["gk"].get(str(uid), 2), 1.0)
+    except Exception:
+        pass
+    return 1.0
+
+
+def kaz_kaydi(uid):
+    gun = bugun()
+    k = veri["kaz"].get(str(uid))
+    if not k or k.get("gun") != gun:
+        k = {"gun": gun, "src": {}, "son": {}, "ilk": False}
+        veri["kaz"][str(uid)] = k
+    return k
+
+
+def kazan(uid, tur, n=1):
+    """Pasif altın yatırır. (yatan_miktar, bugün_ilk_kazanç_mı) döner; tavan/bekleme doluysa (0, False)."""
+    aralik, tavan, bekle = KAZANC[tur]
+    simdi = time.time()
+    k = kaz_kaydi(uid)
+    if simdi - k["son"].get(tur, 0) < bekle:
+        return 0, False
+    c = kaz_carpan(uid)
+    kalan = int(tavan * c) - k["src"].get(tur, 0)
+    if kalan <= 0:
+        return 0, False
+    miktar = min(kalan, int(random.randint(*aralik) * c * n))
+    if miktar <= 0:
+        return 0, False
+    k["son"][tur] = simdi
+    k["src"][tur] = k["src"].get(tur, 0) + miktar
+    m("v15").eko_ekle(0, uid, miktar)
+    ilk = not k["ilk"]
+    k["ilk"] = True
+    isaretle()
+    return miktar, ilk
+
+
 # ======================================================================= GÖREVLER
 # tür: (şablon, hedef aralığı, altın aralığı, xp)
 GOREVLER = {
@@ -28482,6 +28536,8 @@ def gorev_kaydi(uid):
 
 def gorev_temizle():
     gun = bugun()
+    for u in [u for u, k in veri["kaz"].items() if k.get("gun") != gun]:
+        veri["kaz"].pop(u, None)
     for u in [u for u, k in veri["gorev"].items() if k.get("gun") != gun]:
         veri["gorev"].pop(u, None)
 
@@ -28718,71 +28774,24 @@ class SezonOnay(discord.ui.View):
             return False
         return True
 
-    @discord.ui.button(label="EVET, HERKESİ SIFIRLA", emoji="⚠️", style=discord.ButtonStyle.danger)
+    @discord.ui.button(label="EVET, SEZONU BİTİR", emoji="⚠️", style=discord.ButtonStyle.danger)
     async def evet(self, interaction, button):
         self.stop()
-        await interaction.response.edit_message(content="⏳ Yedek alınıyor ve sezon sıfırlanıyor...", embed=None, view=None)
+        await interaction.response.edit_message(content="⏳ Yedek alınıyor, sezon bitiriliyor...", embed=None, view=None)
         try:
-            e = await sezon_sifirla()
-            await interaction.edit_original_response(content=None, embed=e)
+            v42 = m("v42")
+            ok = await v42.sezon_bitir(G["bot"], v42.ay_anahtar())
+            await interaction.edit_original_response(content=(
+                "✅ Sezon bitti, yeni sezon başladı. Herkesin altını ve seviyesi sıfırlandı, ödüller yeni sezonun başlangıç altını olarak yattı. DM'ler arka planda gidiyor." if ok
+                else "❌ Yedek yazılamadığı için sezon bitirilmedi, hiçbir şey değişmedi (konsola bak)."))
         except Exception as ex:
-            print(f"v45 sezon sıfırlama hatası: {ex!r}")
-            await interaction.edit_original_response(content=f"❌ Sıfırlama sırasında hata: `{ex!r}`. Yedek alındı, veri `yerel_yedek/` klasöründe.")
+            print(f"v45 sezon bitirme hatası: {ex!r}")
+            await interaction.edit_original_response(content=f"❌ Sezon bitirilirken hata: `{ex!r}`. Yedek `sezon_yedek_*.json` dosyasında olabilir.")
 
     @discord.ui.button(label="İptal", emoji="✖️", style=discord.ButtonStyle.secondary)
     async def iptal(self, interaction, button):
         self.stop()
         await interaction.response.edit_message(content="İptal edildi, hiçbir şey değişmedi.", embed=None, view=None)
-
-
-SEZON_ODUL = [20_000, 10_000, 5_000]      # ilk 3 ekstra
-KATILIM_TABAN = 3_000                    # XP'si olan HERKESE taban ödül
-KATILIM_SEVIYE = 250                     # + ulaştığı her seviye için
-
-
-def katilim_odulu(seviye):
-    return KATILIM_TABAN + KATILIM_SEVIYE * int(seviye)
-
-
-async def sezon_sifirla():
-    """Önce yedek, sonra global XP/seviye ve altın sıfırlanır, ilk 3'e ödül yatar."""
-    v15 = m("v15")
-    v15.veri15_kaydet()
-    try:
-        await asyncio.to_thread(m("v44").yerel_yedek_al)
-    except Exception as ex:
-        raise RuntimeError(f"yedek alınamadı, sıfırlama yapılmadı ({ex!r})")
-    liste = [(u, x[0]) for u, x in v15.siralama_global() if x[0] > 0]
-    ilk3 = liste[:3]
-    kisi = len(v15.xp_tum())
-    katilim = {int(u): katilim_odulu(v15.seviye_hesapla(xp)[0]) for u, xp in liste}
-    v15.xp_tum().clear()
-    v15.xp_gecis().setdefault("ek", {}).clear()
-    cuzdan = v15.eko_tum()
-    toplam_altin = sum(c.get("bakiye", 0) for c in cuzdan.values())
-    for c in cuzdan.values():
-        c["bakiye"] = 0
-    for uid, odul in katilim.items():
-        v15.eko_ekle(0, uid, odul)
-    for (uid, _), odul in zip(ilk3, SEZON_ODUL):
-        v15.eko_ekle(0, int(uid), odul)
-    eski = veri["sezon"]
-    veri["sezon"] = eski + 1
-    isaretle()
-    v15.isaretle()
-    v15.veri15_kaydet()
-    kaydet()
-    bot = G.get("bot")
-    satir = []
-    for i, ((uid, xp), odul) in enumerate(zip(ilk3, SEZON_ODUL), 1):
-        u = bot.get_user(int(uid)) if bot else None
-        satir.append(f"{['🥇', '🥈', '🥉'][i - 1]} **{u.name if u else uid}**: {para(xp)} XP → +{para(odul)} 🪙")
-    e = discord.Embed(title=f"🏁 Sezon {eski} bitti, Sezon {eski + 1} başladı!", color=0xF1C40F,
-                      description="\n".join(satir) or "_Kimse XP kazanmamıştı._")
-    e.add_field(name="🎁 Herkese ödül", value=f"XP'si olan **{para(len(katilim))} kişiye** katılım ödülü yattı: {para(KATILIM_TABAN)} + ulaştığı her seviye için {para(KATILIM_SEVIYE)} 🪙 (toplam {para(sum(katilim.values()))} 🪙)", inline=False)
-    e.add_field(name="Sıfırlandı", value=f"{para(kisi)} kişinin global XP/seviyesi ve {para(toplam_altin)} 🪙 altın", inline=False)
-    e.set_footer(text="Dükkan ürünleri, premium ve görev ilerlemesi korundu • Eski veri yerel_yedek/ klasöründe")
-    return e
 
 
 class V45Cog(commands.Cog):
@@ -28797,6 +28806,13 @@ class V45Cog(commands.Cog):
             return
         uid = message.author.id
         gorulen_isaretle(uid)
+        if len(message.content) >= 4 or message.attachments:
+            miktar, ilk = kazan(uid, "mesaj")
+            if ilk and miktar:
+                try:
+                    await message.add_reaction("💰")      # bugünkü ilk kazanç: sessiz bildirim
+                except (discord.Forbidden, discord.HTTPException):
+                    pass
         await say(uid, "mesaj", guild=message.guild, mesaj=message)
         await say(uid, "kanal", guild=message.guild, kanal=message.channel.id, mesaj=message)
         await say(uid, "sunucu", guild=message.guild, sunucu=message.guild.id, mesaj=message)
@@ -28812,6 +28828,7 @@ class V45Cog(commands.Cog):
         uid = ctx.author.id
         gorulen_isaretle(uid)
         mesaj = ctx.message if ctx.interaction is None else None
+        kazan(uid, "komut")
         await say(uid, "komut", guild=ctx.guild, mesaj=mesaj)
         tur = KOMUT_GOREV.get(ctx.command.name)
         if tur:
@@ -28821,6 +28838,7 @@ class V45Cog(commands.Cog):
     async def on_raw_reaction_add(self, payload):
         if payload.guild_id is None or payload.member is None or payload.member.bot:
             return
+        kazan(payload.user_id, "tepki")
         await say(payload.user_id, "tepki", guild=self.bot.get_guild(payload.guild_id))
 
     @commands.Cog.listener()
@@ -28833,6 +28851,8 @@ class V45Cog(commands.Cog):
         elif sonra.channel is None and uye.id in self.ses:
             dk = int((simdi - self.ses.pop(uye.id)) // 60)
             if 0 < dk <= 360:
+                if once.channel is not None and any(not x.bot for x in once.channel.members):
+                    kazan(uye.id, "ses", n=dk)               # yalnız başına kasılamaz: kanalda başka biri olmalı
                 await say(uye.id, "ses_dk", n=dk, guild=uye.guild)
 
     # ---- görevler
@@ -28865,16 +28885,35 @@ class V45Cog(commands.Cog):
     @commands.command(name="gsezonsifirla")
     @commands.is_owner()
     async def gsezonsifirla(self, ctx):
-        """🏁 (Bot sahibi) Yeni global sezon: herkesin XP/seviyesi ve altını sıfırlanır, ilk 3'e ödül"""
-        v15 = m("v15")
-        ilk = [(u, x[0]) for u, x in v15.siralama_global() if x[0] > 0][:3]
-        kisi = len(v15.xp_tum())
-        e = discord.Embed(title="⚠️ Global sezon sıfırlansın mı?", color=0xE74C3C,
-                          description=f"**{para(kisi)} kişinin** global XP/seviyesi ve **altını** sıfırlanacak. **Bu geri alınamaz** (yedek `yerel_yedek/` klasörüne alınır).\n\n"
-                                      f"🎁 **Herkese ödül:** XP'si olan herkese {para(KATILIM_TABAN)} + ulaştığı her seviye için {para(KATILIM_SEVIYE)} 🪙 yatar.\n"
-                                      f"🏆 İlk 3'e ayrıca: {', '.join(f'{para(x)} 🪙' for x in SEZON_ODUL)}.\n"
-                                      "Dükkan ürünleri, premium ve görev ilerlemesi **korunur**.")
+        """🏁 (Bot sahibi) Global sezonu şimdi bitir: herkesin altını ve seviyesi sıfırlanır, herkese ödül yatar"""
+        v42 = m("v42")
+        sonuc, sv, sr = v42.hesapla()
+        e = discord.Embed(title="⚠️ Global sezon şimdi bitsin mi?", color=0xE74C3C,
+                          description=f"Herkesin **altını (cüzdan + banka) ve seviyesi sıfırlanacak**. **Geri alınamaz** (yedek `sezon_yedek_*.json` olarak alınır).\n\n"
+                                      f"🎁 **Herkese ödül:** katılımcı **{para(len(sonuc))}** kişiye toplam **{para(sum(r['altin'] for r in sonuc.values()))} 🪙** dağıtılır "
+                                      f"(katılım, seviye, sıralama ve başarım ödülleri, ilk 3'e PREMIUM günü). Ödüller yeni sezonun başlangıç altını olur, herkese DM gider.\n"
+                                      "PREMIUM, rozetler, başarımlar ve eşyalar **korunur**.\n\n"
+                                      "_Aynı işlem her ayın 1'i 00:00'da (TSİ) kendiliğinden de olur; ayrıntı: `td!gsezon`, `td!gsezonayar`._")
         await ctx.send(embed=e, view=SezonOnay(ctx.author.id))
+
+    @commands.hybrid_command(name="kazanc", aliases=["kazanç", "gelir"])
+    async def kazanc(self, ctx):
+        """💰 Bugün hangi işten ne kadar altın kazandın? (günlük tavanlar)"""
+        uid = ctx.author.id
+        k = kaz_kaydi(uid)
+        c = kaz_carpan(uid)
+        satir, toplam = [], 0
+        for t, (_, tavan, _) in KAZANC.items():
+            a = k["src"].get(t, 0)
+            toplam += a
+            satir.append(f"{KAZANC_AD[t]}: **{para(a)}** / {para(int(tavan * c))} 🪙")
+        g = gorev_kaydi(uid)
+        gorev = sum(x["a"] for x in g["gorevler"] if x["t"] in g["alindi"])
+        e = discord.Embed(title="💰 Bugünkü kazancın", description="\n".join(satir), color=0xF1C40F)
+        e.add_field(name="🎯 Görev ödülleri", value=f"**{para(gorev)}** 🪙 (`td!gorevler`)", inline=False)
+        e.add_field(name="📈 Seviye atlayınca", value="Her yeni seviyede **seviye × 25** 🪙", inline=False)
+        e.set_footer(text=f"Pasif toplam: {para(toplam)} 🪙" + (f" • 💎 PREMIUM x{c:g}" if c > 1 else " • 💎 PREMIUM ile daha çok") + " • Sezon: td!gsezon")
+        await ctx.send(embed=e)
 
     # ---- dükkan
     @commands.hybrid_command(name="dukkan", aliases=["dükkan", "shop"])
@@ -28954,7 +28993,8 @@ async def kur(bot, g):
         ek["🛒 Dükkan & 🎯 Görevler (v4.7)"] = [
             "`dukkan` 30 ürünlü dükkan (unvan, renk, XP katlayıcı, ek AI/ses hakkı, sürpriz kutu, rozet)  •  `dukkanal <no>` satın al",
             "`urunlerim` Ürünlerin ve aktif etkilerin  •  `kullan <no>` unvan/renk/rozet kullan",
-            "`gsezonsifirla` (sahip) Yeni global sezon: XP ve altın sıfırlanır, ilk 3'e ödül  •  `gorevler` 5 günlük görev (tüm sunucularda ortak, ödüller otomatik)  •  `gorevdm [ac|kapat|test]` Her gece 00:00 DM",
+            "`kazanc` Bugün hangi işten ne kadar altın kazandın (mesaj, komut, tepki, ses, yapay zeka)",
+            "`gsezonsifirla` (sahip) Sezonu şimdi bitir (aylık sezonla aynı ödüller)  •  `gorevler` 5 günlük görev (tüm sunucularda ortak, ödüller otomatik)  •  `gorevdm [ac|kapat|test]` Her gece 00:00 DM",
         ]
 '''
 
@@ -29111,6 +29151,10 @@ def sar():
         if c.ok:
             veri["kul"][mp["ad"]] = veri["kul"].get(mp["ad"], 0) + 1
             isaretle()
+            try:
+                sys.modules["v45"].kazan(kullanici.id, "ai")      # yapay zeka kullanana küçük altın
+            except Exception:
+                pass
         return c
 
     v.HizliAI.ai_cevapla = ai_cevapla
