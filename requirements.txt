@@ -4,3 +4,4 @@ PyNaCl
 imageio-ffmpeg
 aiohttp
 pillow
+edge-tts
