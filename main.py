@@ -28686,7 +28686,13 @@ class SezonOnay(discord.ui.View):
         await interaction.response.edit_message(content="İptal edildi, hiçbir şey değişmedi.", embed=None, view=None)
 
 
-SEZON_ODUL = [20_000, 10_000, 5_000]
+SEZON_ODUL = [20_000, 10_000, 5_000]      # ilk 3 ekstra
+KATILIM_TABAN = 3_000                    # XP'si olan HERKESE taban ödül
+KATILIM_SEVIYE = 250                     # + ulaştığı her seviye için
+
+
+def katilim_odulu(seviye):
+    return KATILIM_TABAN + KATILIM_SEVIYE * int(seviye)
 
 
 async def sezon_sifirla():
@@ -28697,14 +28703,18 @@ async def sezon_sifirla():
         await asyncio.to_thread(m("v44").yerel_yedek_al)
     except Exception as ex:
         raise RuntimeError(f"yedek alınamadı, sıfırlama yapılmadı ({ex!r})")
-    ilk3 = [(u, x[0]) for u, x in v15.siralama_global() if x[0] > 0][:3]
+    liste = [(u, x[0]) for u, x in v15.siralama_global() if x[0] > 0]
+    ilk3 = liste[:3]
     kisi = len(v15.xp_tum())
+    katilim = {int(u): katilim_odulu(v15.seviye_hesapla(xp)[0]) for u, xp in liste}
     v15.xp_tum().clear()
     v15.xp_gecis().setdefault("ek", {}).clear()
     cuzdan = v15.eko_tum()
     toplam_altin = sum(c.get("bakiye", 0) for c in cuzdan.values())
     for c in cuzdan.values():
         c["bakiye"] = 0
+    for uid, odul in katilim.items():
+        v15.eko_ekle(0, uid, odul)
     for (uid, _), odul in zip(ilk3, SEZON_ODUL):
         v15.eko_ekle(0, int(uid), odul)
     eski = veri["sezon"]
@@ -28720,6 +28730,7 @@ async def sezon_sifirla():
         satir.append(f"{['🥇', '🥈', '🥉'][i - 1]} **{u.name if u else uid}**: {para(xp)} XP → +{para(odul)} 🪙")
     e = discord.Embed(title=f"🏁 Sezon {eski} bitti, Sezon {eski + 1} başladı!", color=0xF1C40F,
                       description="\n".join(satir) or "_Kimse XP kazanmamıştı._")
+    e.add_field(name="🎁 Herkese ödül", value=f"XP'si olan **{para(len(katilim))} kişiye** katılım ödülü yattı: {para(KATILIM_TABAN)} + ulaştığı her seviye için {para(KATILIM_SEVIYE)} 🪙 (toplam {para(sum(katilim.values()))} 🪙)", inline=False)
     e.add_field(name="Sıfırlandı", value=f"{para(kisi)} kişinin global XP/seviyesi ve {para(toplam_altin)} 🪙 altın", inline=False)
     e.set_footer(text="Dükkan ürünleri, premium ve görev ilerlemesi korundu • Eski veri yerel_yedek/ klasöründe")
     return e
@@ -28811,7 +28822,8 @@ class V45Cog(commands.Cog):
         kisi = len(v15.xp_tum())
         e = discord.Embed(title="⚠️ Global sezon sıfırlansın mı?", color=0xE74C3C,
                           description=f"**{para(kisi)} kişinin** global XP/seviyesi ve **altını** sıfırlanacak. **Bu geri alınamaz** (yedek `yerel_yedek/` klasörüne alınır).\n\n"
-                                      f"Önce ilk 3'e sezon ödülü yatar: {', '.join(f'{para(x)} 🪙' for x in SEZON_ODUL)}.\n"
+                                      f"🎁 **Herkese ödül:** XP'si olan herkese {para(KATILIM_TABAN)} + ulaştığı her seviye için {para(KATILIM_SEVIYE)} 🪙 yatar.\n"
+                                      f"🏆 İlk 3'e ayrıca: {', '.join(f'{para(x)} 🪙' for x in SEZON_ODUL)}.\n"
                                       "Dükkan ürünleri, premium ve görev ilerlemesi **korunur**.")
         await ctx.send(embed=e, view=SezonOnay(ctx.author.id))
 
