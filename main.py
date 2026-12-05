@@ -28131,7 +28131,7 @@ DURUM = {"kirli": False}
 G = {}
 
 veri = {"gorev": {}, "seri": {}, "dm_kapali": [], "dm_hata": {}, "gorulen": {}, "kuyruk": [], "son_gun": "",
-        "tohum": False, "env": {}}
+        "tohum": False, "env": {}, "sezon": 1}
 
 GOREV_SAYISI = 5               # her gün kişiye verilen görev sayısı
 TUM_GOREV_BONUS = 1500         # hepsini bitirince ekstra altın (+ seri x 100, en fazla 10 gün)
@@ -28658,6 +28658,73 @@ class DukkanView(discord.ui.View):
         await interaction.response.edit_message(embed=dukkan_embed(self.uid, interaction.data["values"][0]), view=self)
 
 
+class SezonOnay(discord.ui.View):
+    def __init__(self, uid):
+        super().__init__(timeout=45)
+        self.uid = uid
+
+    async def interaction_check(self, interaction):
+        if interaction.user.id != self.uid:
+            await interaction.response.send_message("❌ Bu buton sana ait değil.", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(label="EVET, HERKESİ SIFIRLA", emoji="⚠️", style=discord.ButtonStyle.danger)
+    async def evet(self, interaction, button):
+        self.stop()
+        await interaction.response.edit_message(content="⏳ Yedek alınıyor ve sezon sıfırlanıyor...", embed=None, view=None)
+        try:
+            e = await sezon_sifirla()
+            await interaction.edit_original_response(content=None, embed=e)
+        except Exception as ex:
+            print(f"v45 sezon sıfırlama hatası: {ex!r}")
+            await interaction.edit_original_response(content=f"❌ Sıfırlama sırasında hata: `{ex!r}`. Yedek alındı, veri `yerel_yedek/` klasöründe.")
+
+    @discord.ui.button(label="İptal", emoji="✖️", style=discord.ButtonStyle.secondary)
+    async def iptal(self, interaction, button):
+        self.stop()
+        await interaction.response.edit_message(content="İptal edildi, hiçbir şey değişmedi.", embed=None, view=None)
+
+
+SEZON_ODUL = [20_000, 10_000, 5_000]
+
+
+async def sezon_sifirla():
+    """Önce yedek, sonra global XP/seviye ve altın sıfırlanır, ilk 3'e ödül yatar."""
+    v15 = m("v15")
+    v15.veri15_kaydet()
+    try:
+        await asyncio.to_thread(m("v44").yerel_yedek_al)
+    except Exception as ex:
+        raise RuntimeError(f"yedek alınamadı, sıfırlama yapılmadı ({ex!r})")
+    ilk3 = [(u, x[0]) for u, x in v15.siralama_global() if x[0] > 0][:3]
+    kisi = len(v15.xp_tum())
+    v15.xp_tum().clear()
+    v15.xp_gecis().setdefault("ek", {}).clear()
+    cuzdan = v15.eko_tum()
+    toplam_altin = sum(c.get("bakiye", 0) for c in cuzdan.values())
+    for c in cuzdan.values():
+        c["bakiye"] = 0
+    for (uid, _), odul in zip(ilk3, SEZON_ODUL):
+        v15.eko_ekle(0, int(uid), odul)
+    eski = veri["sezon"]
+    veri["sezon"] = eski + 1
+    isaretle()
+    v15.isaretle()
+    v15.veri15_kaydet()
+    kaydet()
+    bot = G.get("bot")
+    satir = []
+    for i, ((uid, xp), odul) in enumerate(zip(ilk3, SEZON_ODUL), 1):
+        u = bot.get_user(int(uid)) if bot else None
+        satir.append(f"{['🥇', '🥈', '🥉'][i - 1]} **{u.name if u else uid}**: {para(xp)} XP → +{para(odul)} 🪙")
+    e = discord.Embed(title=f"🏁 Sezon {eski} bitti, Sezon {eski + 1} başladı!", color=0xF1C40F,
+                      description="\n".join(satir) or "_Kimse XP kazanmamıştı._")
+    e.add_field(name="Sıfırlandı", value=f"{para(kisi)} kişinin global XP/seviyesi ve {para(toplam_altin)} 🪙 altın", inline=False)
+    e.set_footer(text="Dükkan ürünleri, premium ve görev ilerlemesi korundu • Eski veri yerel_yedek/ klasöründe")
+    return e
+
+
 class V45Cog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -28734,6 +28801,19 @@ class V45Cog(commands.Cog):
             return await ctx.send("✅ DM gönderildi." if ok else "❌ DM gönderilemedi. DM'lerin kapalı olabilir (Sunucu ayarları → Gizlilik → Doğrudan mesajlar).")
         durum = "kapalı 🔕" if uid in veri["dm_kapali"] else "açık 📩"
         await ctx.send(f"Günlük görev DM'i: **{durum}** (her gece 00:00, TR)\n`td!gorevdm ac` • `kapat` • `test`")
+
+    @commands.command(name="gsezonsifirla")
+    @commands.is_owner()
+    async def gsezonsifirla(self, ctx):
+        """🏁 (Bot sahibi) Yeni global sezon: herkesin XP/seviyesi ve altını sıfırlanır, ilk 3'e ödül"""
+        v15 = m("v15")
+        ilk = [(u, x[0]) for u, x in v15.siralama_global() if x[0] > 0][:3]
+        kisi = len(v15.xp_tum())
+        e = discord.Embed(title="⚠️ Global sezon sıfırlansın mı?", color=0xE74C3C,
+                          description=f"**{para(kisi)} kişinin** global XP/seviyesi ve **altını** sıfırlanacak. **Bu geri alınamaz** (yedek `yerel_yedek/` klasörüne alınır).\n\n"
+                                      f"Önce ilk 3'e sezon ödülü yatar: {', '.join(f'{para(x)} 🪙' for x in SEZON_ODUL)}.\n"
+                                      "Dükkan ürünleri, premium ve görev ilerlemesi **korunur**.")
+        await ctx.send(embed=e, view=SezonOnay(ctx.author.id))
 
     # ---- dükkan
     @commands.hybrid_command(name="dukkan", aliases=["dükkan", "shop"])
@@ -28813,7 +28893,7 @@ async def kur(bot, g):
         ek["🛒 Dükkan & 🎯 Görevler (v4.7)"] = [
             "`dukkan` 30 ürünlü dükkan (unvan, renk, XP katlayıcı, ek AI/ses hakkı, sürpriz kutu, rozet)  •  `dukkanal <no>` satın al",
             "`urunlerim` Ürünlerin ve aktif etkilerin  •  `kullan <no>` unvan/renk/rozet kullan",
-            "`gorevler` 5 günlük görev (tüm sunucularda ortak, ödüller otomatik)  •  `gorevdm [ac|kapat|test]` Her gece 00:00 DM",
+            "`gsezonsifirla` (sahip) Yeni global sezon: XP ve altın sıfırlanır, ilk 3'e ödül  •  `gorevler` 5 günlük görev (tüm sunucularda ortak, ödüller otomatik)  •  `gorevdm [ac|kapat|test]` Her gece 00:00 DM",
         ]
 '''
 
