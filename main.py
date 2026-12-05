@@ -28571,7 +28571,9 @@ async def gece_dongusu(bot):
             if not veri["tohum"]:                  # ilk kurulum: seviyesi olan herkesi tanı
                 try:
                     simdi = int(time.time())
-                    for uid in m("v15").veri["gxp"]:
+                    for uid, (xp, _) in m("v15").siralama_global():
+                        if xp <= 0:
+                            continue
                         veri["gorulen"].setdefault(uid, simdi)
                 except Exception as e:
                     print(f"v45 tohum hatası: {e!r}")
