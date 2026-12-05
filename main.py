@@ -7803,7 +7803,7 @@ THEDLAX BOT v2.0 - PREMIUM modülü
 
 main.py bunu v18.py'den sonra otomatik yükler. Bu dosya yoksa bot yine açılır.
 Komutlar (td!komut ve /vip, /ciz ... olarak çalışır; slash tarafı v20_slash.py ile gruplanır):
-  👑 PREMIUM   : premiumkur, premiumver, premiumal, premiumlistesi, vip, premiumgunluk  (3 kademe: PREMIUM, PREMIUM+, PREMIUM MAX)
+  👑 PREMIUM   : premiumver, premiumal, premiumlistesi, vip, premiumgunluk  (3 kademe: PREMIUM, PREMIUM+, PREMIUM MAX)
   ✨ PREMIUM+  : viprol (kişisel renkli rol), vipkanal [ses] (PREMIUM'lere özel yazı/ses kanalı)
   🎨 Çizim : ciz (yapay zekayla resim çizer, sadece PREMIUM)
 
@@ -7934,6 +7934,26 @@ def kaydet():
         kirli = False
     except Exception as e:
         print(f"v20 verisi kaydedilemedi: {e!r}")
+
+
+def vip_global_tasi():
+    """Eski sunucu bazlı PREMIUM kayıtlarını tek global kayda taşır (PREMIUM tüm sunucularda ortak)."""
+    if not any(veri["vip"].values()):
+        return
+    simdi = time.time()
+    for gid, kayit in list(veri["vip"].items()):
+        for uid, bitis in list(kayit.items()):
+            if bitis != 0 and bitis <= simdi:
+                continue
+            mevcut = veri["genel"].get(uid)
+            kad = veri["kademe"].get(gid, {}).get(uid, 1)
+            if mevcut is None or (mevcut != 0 and (bitis == 0 or bitis > mevcut)):
+                veri["genel"][uid] = bitis
+            if uid not in veri["gk"] or kad > veri["gk"][uid]:
+                veri["gk"][uid] = kad
+    veri["vip"] = {}
+    veri["kademe"] = {}
+    isaretle20()
 
 
 def vip_kayit(gid):
@@ -8403,9 +8423,8 @@ CIZ_HATA = {
 # ----------------------------------------------------------------------
 YARDIM = {
     "💎 THEDLAXBOT PREMIUM (Beta)": [
-        "`premiumkur [@rol]` PREMIUM rolünü ayarla (boşsa 👑 PREMIUM rolü açılır) (Sunucuyu Yönet)",
-        "`premiumver @kişi [gün] [kademe 1-3]` PREMIUM ver: 1=PREMIUM, 2=PREMIUM+, 3=PREMIUM MAX (gün yazmazsan kalıcı) (Rolleri Yönet)",
-        "`premiumal @kişi` PREMIUM'liği al  •  `premiumlistesi` PREMIUM'leri listele",
+        "`premiumver @kişi [gün] [kademe 1-3]` TÜM sunucularda geçerli PREMIUM ver: 1=Pro, 2=Max, 3=Ultra (gün yazmazsan kalıcı) (bot sahibi)",
+        "`premiumal @kişi` PREMIUM'liği al (bot sahibi)  •  `premiumlistesi` sunucudaki PREMIUM'leri listele",
         "`premium [@kişi]` PREMIUM durumu ve avantajlar",
         f"`premiumgunluk` günlük PREMIUM bonusu (+{VIP_GUNLUK_PARA} 🪙 +{VIP_GUNLUK_XP} XP, seri bonuslu)",
         "`ciz <tarif>` yapay zekayla resim çiz (PREMIUM)  •  `ciztest` çizim hatasını göster (Sunucuyu Yönet)",
@@ -8427,7 +8446,29 @@ class V20(commands.Cog):
     @staticmethod
     def vip_rol(guild):
         rid = veri["sunucu"].get(str(guild.id), {}).get("rol")
-        return guild.get_role(rid) if rid else None
+        rol = guild.get_role(rid) if rid else None
+        if rol is None:                           # kurulum gerekmez: adıyla bulunur
+            rol = discord.utils.get(guild.roles, name=VIP_ROL_ADI)
+            if rol is not None:
+                veri["sunucu"].setdefault(str(guild.id), {})["rol"] = rol.id
+                isaretle20()
+        return rol
+
+    @staticmethod
+    async def rol_hazirla(guild):
+        """PREMIUM rolü yoksa kendiliğinden açar (kurulum gerekmez). Yetki yoksa None."""
+        rol = V20.vip_rol(guild)
+        if rol is not None:
+            return rol
+        if not guild.me.guild_permissions.manage_roles:
+            return None
+        try:
+            rol = await guild.create_role(name=VIP_ROL_ADI, colour=discord.Colour.gold(), reason="PREMIUM rolü otomatik açıldı")
+        except discord.HTTPException:
+            return None
+        veri["sunucu"].setdefault(str(guild.id), {})["rol"] = rol.id
+        isaretle20()
+        return rol
 
     @staticmethod
     async def kisisel_sil(guild, uid):
@@ -8443,108 +8484,76 @@ class V20(commands.Cog):
                 pass
 
     # ================= 👑 Komutlar =================
-    @commands.hybrid_command(name="premiumkur", usage="[@rol]")
-    @commands.has_permissions(manage_guild=True)
-    @commands.bot_has_permissions(manage_roles=True)
-    @commands.guild_only()
-    async def premiumkur(self, ctx, rol: discord.Role = None):
-        """PREMIUM rolünü ayarla (rol yazmazsan 👑 PREMIUM rolü açılır)"""
-        await ctx.defer()
-        if rol is None:
-            try:
-                rol = await ctx.guild.create_role(
-                    name=VIP_ROL_ADI, colour=discord.Colour.gold(), hoist=True,
-                    reason=f"{ctx.author} PREMIUM rolü kurdu")
-            except discord.HTTPException:
-                return await ctx.send("❌ Rol oluşturulamadı. Botun **Rolleri Yönet** yetkisi var mı?")
-        else:
-            if rol.managed or rol.is_default() or rol >= ctx.guild.me.top_role:
-                return await ctx.send("❌ Bu rolü veremem (rolüm onun altında kalıyor ya da özel bir rol).")
-            if riskli_rol(rol):
-                return await ctx.send("❌ Yetkili bir rol PREMIUM rolü olamaz.")
-            if ctx.author.id != ctx.guild.owner_id and rol >= ctx.author.top_role:
-                return await ctx.send("❌ Bu rol senin rolünle aynı ya da senden yüksek.")
-        veri["sunucu"].setdefault(str(ctx.guild.id), {})["rol"] = rol.id
-        isaretle20()
-        await ctx.send(
-            f"✅ PREMIUM rolü {rol.mention} olarak ayarlandı.\n"
-            f"PREMIUM vermek için: `td!premiumver @kişi [gün]`", allowed_mentions=NO_PING)
-
     @commands.hybrid_command(name="premiumver", aliases=["premiumekle"], usage="@kişi [gün] [kademe 1-3]")
     @commands.is_owner()
-    @commands.bot_has_permissions(manage_roles=True)
-    @commands.guild_only()
-    async def premiumver(self, ctx, uye: discord.Member, gun: int = 0, kademe: int = 1):
-        """Birine PREMIUM ver: gün (0=kalıcı) ve kademe (1=PREMIUM, 2=PREMIUM+, 3=PREMIUM MAX)"""
+    async def premiumver(self, ctx, uye: discord.User, gun: int = 0, kademe: int = 1):
+        """(Bot sahibi) Birine TÜM sunucularda geçerli PREMIUM ver: gün (0=kalıcı), kademe (1=Pro, 2=Max, 3=Ultra)"""
         await ctx.defer()
         if uye.bot:
             return await ctx.send("🤖 Botlara PREMIUM verilmez.")
-        rol = self.vip_rol(ctx.guild)
-        if rol is None:
-            return await ctx.send("❌ PREMIUM rolü ayarlı değil. Önce `td!premiumkur` yaz.")
         if not 0 <= gun <= VIP_MAX_GUN:
             return await ctx.send(f"❌ Gün 0 (kalıcı) ile {VIP_MAX_GUN} arasında olmalı.")
         if kademe not in KADEMELER:
-            return await ctx.send("❌ Kademe 1 (PREMIUM), 2 (PREMIUM+) ya da 3 (PREMIUM MAX) olmalı.")
-        if rol >= ctx.guild.me.top_role:
-            return await ctx.send("❌ PREMIUM rolü benim rolümden yüksek, veremiyorum.")
-        kayit = vip_kayit(ctx.guild.id)
+            return await ctx.send("❌ Kademe 1 (Pro), 2 (Max) ya da 3 (Ultra) olmalı.")
         uid = str(uye.id)
         simdi = time.time()
-        onceki = kayit.get(uid)
-        if onceki == 0 and gun > 0:
+        onceki = veri["genel"].get(uid)
+        aktif = onceki is not None and (onceki == 0 or onceki > simdi)
+        if aktif and onceki == 0 and gun > 0 and veri["gk"].get(uid, 2) == kademe:
             return await ctx.send(f"ℹ️ **{uye.display_name}** zaten kalıcı PREMIUM.", allowed_mentions=NO_PING)
         if gun == 0:
             bitis = 0
         else:
-            temel = onceki if (onceki and onceki > simdi) else simdi   # süreli PREMIUM'e gün eklenir
+            temel = onceki if (aktif and onceki and veri["gk"].get(uid, 2) == kademe) else simdi   # aynı kademeye gün eklenir
             bitis = temel + gun * 86400
-        try:
-            if rol not in uye.roles:
-                await uye.add_roles(rol, reason=f"{ctx.author} PREMIUM verdi")
-        except discord.HTTPException:
-            return await ctx.send("❌ Rol verilemedi (rol sırası ya da yetki sorunu).")
-        kayit[uid] = bitis
-        veri["kademe"].setdefault(str(ctx.guild.id), {})[uid] = kademe
+        veri["genel"][uid] = bitis
+        veri["gk"][uid] = kademe
         isaretle20()
-        await ctx.send(f"{KADEMELER[kademe]['emoji']} {uye.mention} artık **{KADEMELER[kademe]['ad']}**! "
+        self.rol_esitle_baslat(uye.id)
+        await ctx.send(f"{KADEMELER[kademe]['emoji']} {uye.mention} artık **{KADEMELER[kademe]['ad']}**, **tüm sunucularda** geçerli! "
                        f"Süre: {bitis_yaz(bitis)}", allowed_mentions=NO_PING)
         try:
             await uye.send(
-                f"{KADEMELER[kademe]['emoji']} **{ctx.guild.name}** sunucusunda **{KADEMELER[kademe]['ad']}** oldun! "
+                f"{KADEMELER[kademe]['emoji']} **THEDLAXBOT {KADEMELER[kademe]['ad']}** oldun, **tüm sunucularda** geçerli! "
                 f"Süre: {bitis_yaz(bitis)}\n"
-                "Avantajların için sunucuda `td!premium` yaz. Günlük bonus: `td!premiumgunluk`, resim çizmek için: `td!ciz <tarif>`.")
+                "Avantajların için `td!premium` yaz. Günlük bonus: `td!premiumgunluk`, resim çizmek için: `td!ciz <tarif>`.")
         except discord.HTTPException:
             pass                                  # DM'leri kapalıysa sorun değil
 
+    def rol_esitle_baslat(self, uid):
+        """Satın alma modülündeki rol eşitlemeyi (tüm sunucularda PREMIUM rolü ver/al) başlatır."""
+        for cog in self.bot.cogs.values():
+            if hasattr(cog, "roller_esitle"):
+                asyncio.create_task(cog.roller_esitle(int(uid)))
+                return
+
     @commands.hybrid_command(name="premiumal", aliases=["premiumsil"], usage="@kişi")
-    @commands.has_permissions(manage_roles=True)
-    @commands.bot_has_permissions(manage_roles=True)
-    @commands.guild_only()
-    async def premiumal(self, ctx, uye: discord.Member):
-        """Birinin PREMIUM'liğini al"""
+    @commands.is_owner()
+    async def premiumal(self, ctx, uye: discord.User):
+        """(Bot sahibi) Birinin PREMIUM'liğini (tüm sunucularda) al"""
         await ctx.defer()
-        rol = self.vip_rol(ctx.guild)
-        kayitli = vip_kayit(ctx.guild.id).pop(str(uye.id), None) is not None
-        rolde = rol is not None and rol in uye.roles
-        if not kayitli and not rolde:
+        uid = str(uye.id)
+        var = veri["genel"].pop(uid, None) is not None
+        for kayit in veri["vip"].values():
+            var = kayit.pop(uid, None) is not None or var
+        if not var:
             return await ctx.send("❌ Bu kişi PREMIUM değil.")
-        veri["kademe"].get(str(ctx.guild.id), {}).pop(str(uye.id), None)
+        veri["gk"].pop(uid, None)
+        for k in veri["kademe"].values():
+            k.pop(uid, None)
         isaretle20()
-        await self.kisisel_sil(ctx.guild, uye.id)
-        if rolde:
-            try:
-                await uye.remove_roles(rol, reason=f"{ctx.author} PREMIUM'liği aldı")
-            except discord.HTTPException:
-                return await ctx.send("❌ Rol alınamadı (rol sırası ya da yetki sorunu).")
+        for guild in list(self.bot.guilds):
+            await self.kisisel_sil(guild, uye.id)
+        self.rol_esitle_baslat(uye.id)
         await ctx.send(f"✅ {uye.mention} kişisinin PREMIUM'liği alındı.", allowed_mentions=NO_PING)
 
     @commands.hybrid_command(name="premiumlistesi", aliases=["premiumlist", "premiumlar"])
     @commands.guild_only()
     async def premiumlistesi(self, ctx):
-        """PREMIUM üyeleri listele"""
+        """Bu sunucudaki PREMIUM üyeleri listele (PREMIUM tüm sunucularda ortak)"""
         simdi = time.time()
-        liste = [(u, b) for u, b in vip_kayit(ctx.guild.id).items() if b == 0 or b > simdi]
+        liste = [(u, b) for u, b in veri["genel"].items()
+                 if (b == 0 or b > simdi) and ctx.guild.get_member(int(u)) is not None]
         if not liste:
             return await ctx.send("📭 Sunucuda PREMIUM yok.")
         liste.sort(key=lambda x: (x[1] == 0, x[1]))
@@ -8831,6 +8840,7 @@ async def kur(bot, g):
     GEMINI_PREMIUM_KEY = g.get("GEMINI_PREMIUM_KEY") or None
     METIN_MODELLER = list(g.get("AI_MODELLER") or METIN_MODELLER)
     yukle()
+    vip_global_tasi()
     cog = V20(bot, g)
     await bot.add_cog(cog)
     cog.gorev = asyncio.create_task(cog.dongu())
@@ -16039,6 +16049,8 @@ class V36(commands.Cog):
             try:
                 rol = m.V20.vip_rol(guild)
                 uye = guild.get_member(uid)
+                if rol is None and uye is not None and m.vip_mi(guild.id, uid):
+                    rol = await m.V20.rol_hazirla(guild)
                 if rol is None or uye is None or rol >= guild.me.top_role or rol.managed or sys.modules["v15"].riskli_rol(rol):
                     continue                                    # tehlikeli yetkili roller otomatik verilmez
                 aktif = m.vip_mi(guild.id, uid)
@@ -17038,7 +17050,7 @@ KATEGORILER = [
     ("yz", "🤖 Yapay zeka: sohbet, çizim, öğretme",
      ["ai", "sohbet", "ogret", "ogretilenler", "aisil", "aitest", "aisifirla", "ciz", "ciztest"]),
     ("premium", "💎 PREMIUM (Beta): ver, al, liste, günlük",
-     ["premiumkur", "premiumver", "premiumal", "premiumlistesi", "premium", "premiumgunluk"]),
+     ["premiumver", "premiumal", "premiumlistesi", "premium", "premiumgunluk"]),
     ("oyun", "🎮 Oyunlar: balık, maden, meslek, düello, envanter",
      ["balik", "maden", "envanter", "sat", "gelistir", "meslek", "meslekal", "mesai", "meslekayril", "duello"]),
     ("turkiye", "🇹🇷 Namaz vakti, hava durumu, döviz, altın",
@@ -24313,7 +24325,6 @@ class V31Cog(commands.Cog):
             await self.adim(w, rapor, "Davet takibi", "davettakip", "ac")
             await self.adim(w, rapor, "ModMail", "modmailkur", None, mod)
             await self.adim(w, rapor, "İstatistik kanalları", "istatistikkanal")
-            await self.adim(w, rapor, "Premium (Beta) rolü", "premiumkur")
 
             # hata kanalı: daha önce ayarlıysa dokunma
             m25 = sys.modules.get("v25")
