@@ -49,8 +49,9 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-SURUM = "4.9.0"
+SURUM = "5.0.0-dev"
 DEGISIKLIKLER = (
+    "**v4.9.1**: • 🔁 **X Coin ile Al** butonu artık her satın alımda: PREMIUM, 🛒 dükkan (`td!dukkanal`), rol marketi (`td!satinal`) ve alet geliştirme (`td!gelistir`) • fiyat otomatik hesaplanır (1 🪙 = 1,6 X Coin), hata olursa ödeme iade edilir • 🤖 yapay zeka cevaplarının altındaki butonlar artık kalıcı: süre dolunca kalkmaz, bot yeniden başlasa da son 400 cevapta çalışır\n"
     "**v4.9.0**: • 🔁 X-Coin köprüsü: `td!premiumsatinal` ekranında **X Coin ile Al** butonu (1 🪙 = 1,6 X Coin, günlük limitli, hata olursa otomatik iade)\n"
     "**v4.8.0**: • 🤖 Dlax yapay zeka modelleri (`td!model`): plana göre 1-13 model, güç ve hız puanları • 👍 👎 🔄 🔊 butonları her yapay zeka cevabının altında • model seçme menüsü\n"
     "**v4.7.0**: • 🛒 `td!dukkan` 30 ürünlü dükkan (`td!dukkanal`, `td!urunlerim`, `td!kullan`) • 🎯 `td!gorevler` 5 günlük küresel görev ve `td!gorevdm` gece DM • 💰 `td!kazanc` günlük kazanç dökümü\n"
@@ -452,7 +453,7 @@ async def setup_hook():
     for kayit in list(hatirlatmalar):
         hatirlatma_baslat(kayit)
     # Modülleri sırayla yükle; biri hata verirse sebebi hem konsola hem `td!modul` komutuna yazılır
-    for ad, giris in (("v15", "yukle"), ("v151", "kur"), ("v18", "kur"), ("v20", "kur"), ("v20_ai", "kur"), ("v22", "kur"), ("v23", "kur"), ("v24", "kur"), ("v25", "kur"), ("v26", "kur"), ("v28", "kur"), ("v29", "kur"), ("v30", "kur"), ("v31", "kur"), ("v32", "kur"), ("v33", "kur"), ("v34", "kur"), ("v35", "kur"), ("v36", "kur"), ("v37", "kur"), ("v38", "kur"), ("v39", "kur"), ("v40", "kur"), ("v41", "kur"), ("v42", "kur"), ("v43", "kur"), ("v44", "kur"), ("v45", "kur"), ("v46", "kur"), ("v21_slash", "kur")):
+    for ad, giris in (("v15", "yukle"), ("v151", "kur"), ("v18", "kur"), ("v20", "kur"), ("v20_ai", "kur"), ("v22", "kur"), ("v23", "kur"), ("v24", "kur"), ("v25", "kur"), ("v26", "kur"), ("v28", "kur"), ("v29", "kur"), ("v30", "kur"), ("v31", "kur"), ("v32", "kur"), ("v33", "kur"), ("v34", "kur"), ("v35", "kur"), ("v36", "kur"), ("v37", "kur"), ("v38", "kur"), ("v39", "kur"), ("v40", "kur"), ("v41", "kur"), ("v42", "kur"), ("v43", "kur"), ("v44", "kur"), ("v45", "kur"), ("v46", "kur"), ("v47", "kur"), ("v21_slash", "kur")):
         try:
             modul = importlib.import_module(ad)
             await getattr(modul, giris)(bot, globals())
@@ -476,7 +477,7 @@ bot.setup_hook = setup_hook
 async def modul(ctx):
     """Hangi modüllerin yüklendiğini göster (yetkili)"""
     satirlar = []
-    for ad in ("v15", "v151", "v18", "v20", "v20_ai", "v22", "v23", "v24", "v25", "v26", "v28", "v29", "v30", "v31", "v32", "v33", "v34", "v35", "v36", "v37", "v38", "v39", "v40", "v41", "v42", "v43", "v44", "v45", "v46", "v21_slash"):
+    for ad in ("v15", "v151", "v18", "v20", "v20_ai", "v22", "v23", "v24", "v25", "v26", "v28", "v29", "v30", "v31", "v32", "v33", "v34", "v35", "v36", "v37", "v38", "v39", "v40", "v41", "v42", "v43", "v44", "v45", "v46", "v47", "v21_slash"):
         satirlar.append(f"`{ad}`: {MODUL_DURUM.get(ad, '⏳ denenmedi')}")
     kontrol = ", ".join(f"{k} {'✅' if bot.get_command(k) else '❌'}" for k in ("premium", "ciz", "satinal", "ogret"))
     await ctx.send(f"📦 **Modüller** (v{SURUM})\n" + "\n".join(satirlar) + f"\nKomut kontrolü: {kontrol}")
@@ -3149,11 +3150,19 @@ async def seviye_rolleri(guild, uye, seviye):
         pass
 
 
+def _ms_yazi(seviye):
+    try:
+        mod = __import__("sys").modules.get("v47")
+        return mod.ms_yazi(seviye) if mod else ""
+    except Exception:
+        return ""
+
+
 async def seviye_duyur(guild, uye, seviye, kanal):
     s = sa(guild.id)["seviye"]
     if s["mod"] == "kapali":
         return
-    metin = f"🎉 {uye.mention} **{seviye}. seviyeye** yükseldi! {rutbe_yazi(seviye)} (+{para(seviye * 25)} 🪙)\n🌍 Seviyen tüm sunucularda geçerli. 🏆 Sezon durumun için `td!gsezon` yaz."
+    metin = f"🎉 {uye.mention} **{seviye}. seviyeye** yükseldi! {rutbe_yazi(seviye)} (+{para(seviye * 25)} 🪙){_ms_yazi(seviye)}\n🌍 Seviyen tüm sunucularda geçerli. 🏆 Sezon durumun için `td!gsezon` yaz."
     izin = discord.AllowedMentions(users=[uye])
     if s["mod"] == "dm":
         try:
@@ -3199,6 +3208,12 @@ async def xp_ekle(guild, uye, miktar, kanal=None, mesaj_say=0, duyur=True, yerel
     if yeni != eski:
         if yeni > eski and duyur:
             eko_ekle(guild.id, uye.id, yeni * 25)
+            try:                                       # v47: seviye kilometre taşı ödülü
+                _m47 = __import__("sys").modules.get("v47")
+                if _m47:
+                    _m47.ms_ver(uye.id, yeni)
+            except Exception:
+                pass
         await seviye_rolleri(guild, uye, yeni)
         if yeni > eski and duyur:
             await seviye_duyur(guild, uye, yeni, kanal)
@@ -6964,6 +6979,11 @@ class V18(commands.Cog):
             return await ctx.send("❌ Bu role zaten sahipsin.")
         if rol.managed or rol >= ctx.guild.me.top_role or not ctx.guild.me.guild_permissions.manage_roles:
             return await ctx.send("❌ Bu rolü şu an veremiyorum (rol sırası ya da yetki sorunu).")
+        import kopru
+        if kopru.KOPRU:   # köprü açıksa iki ödeme seçeneği sun
+            return await ctx.send(embed=discord.Embed(title="🛒 Rol Marketi", color=discord.Color.gold(),
+                                  description=f"{rol.mention}\nFiyat: **{para(fiyat)} 🪙** ya da **{para(kopru.KOPRU.diger_fiyat(fiyat))} X Coin**"),
+                                  view=RolOdemeView(ctx, rol, fiyat), allowed_mentions=NO_PING)
         bakiye = eko(ctx.guild.id, ctx.author.id)["bakiye"]
         if bakiye < fiyat:
             return await ctx.send(f"❌ Yeterli paran yok (bakiye: {para(bakiye)} 🪙, fiyat: {para(fiyat)} 🪙).")
@@ -7789,6 +7809,46 @@ class V18(commands.Cog):
 # ----------------------------------------------------------------------
 # Yükleme (main.py setup_hook içinden çağrılır)
 # ----------------------------------------------------------------------
+class RolOdemeView(discord.ui.View):
+    """Rol marketi: Dlax Coin ya da X Coin ile satın alma."""
+    def __init__(self, ctx, rol, fiyat):
+        super().__init__(timeout=90)
+        self.ctx, self.rol, self.fiyat = ctx, rol, fiyat
+        import kopru
+        self.add_item(kopru.KOPRU.buton(fiyat, self._x_ver))
+
+    async def interaction_check(self, interaction):
+        if interaction.user.id != self.ctx.author.id:
+            await interaction.response.send_message("❌ Bu buton sana ait değil.", ephemeral=True)
+            return False
+        return True
+
+    async def _rol_ver(self, uye):
+        if self.rol in uye.roles:
+            raise ValueError("Role zaten sahip")
+        await uye.add_roles(self.rol, reason="Rol marketinden satın alındı")
+
+    async def _x_ver(self, interaction):
+        await self._rol_ver(interaction.user)
+        return f"✅ {self.rol.mention} rolünü X Coin ile aldın!"
+
+    @discord.ui.button(label="Dlax ile Al", emoji="🪙", style=discord.ButtonStyle.success)
+    async def dlax_ile(self, interaction, button):
+        self.stop()
+        gid, uid = self.ctx.guild.id, interaction.user.id
+        bakiye = eko(gid, uid)["bakiye"]
+        if bakiye < self.fiyat:
+            return await interaction.response.edit_message(
+                content=f"❌ Yeterli paran yok (bakiye: {para(bakiye)} 🪙, fiyat: {para(self.fiyat)} 🪙).", embed=None, view=None)
+        try:
+            await self._rol_ver(interaction.user)
+        except (discord.HTTPException, ValueError):
+            return await interaction.response.edit_message(content="❌ Rol verilemedi, paran çekilmedi.", embed=None, view=None)
+        eko_ekle(gid, uid, -self.fiyat)
+        await interaction.response.edit_message(
+            content=f"✅ {self.rol.mention} rolünü **{para(self.fiyat)} 🪙** karşılığında aldın!", embed=None, view=None)
+
+
 async def kur(bot, g):
     yukle()
     bot.add_dynamic_items(QuizCevapButon, AktifButon)
@@ -10764,6 +10824,11 @@ class V22(commands.Cog):
         if lvl >= GELISTIR_MAX:
             return await ctx.send(f"🌟 {a.capitalize()} zaten son seviyede ({GELISTIR_MAX}).")
         bedel = 400 * lvl * lvl
+        import kopru
+        if kopru.KOPRU:   # köprü açıksa iki ödeme seçeneği sun
+            return await ctx.send(embed=discord.Embed(title=f"🔧 {a.capitalize()} geliştirme", color=0xE67E22,
+                                  description=f"Seviye **{lvl} → {lvl + 1}**\nFiyat: **{para(bedel)} 🪙** ya da **{para(kopru.KOPRU.diger_fiyat(bedel))} X Coin**"),
+                                  view=GelistirOdemeView(ctx, a, lvl, bedel))
         if not bakiye_kontrol(ctx.guild.id, ctx.author.id, bedel):
             return await ctx.send(f"❌ Bir sonraki seviye **{para(bedel)}** 🪙. Bakiyen yetmiyor.")
         eko_ekle(ctx.guild.id, ctx.author.id, -bedel)
@@ -11303,6 +11368,58 @@ class V22(commands.Cog):
 # ----------------------------------------------------------------------
 # Yükleme (main.py setup_hook içinden çağrılır)
 # ----------------------------------------------------------------------
+async def gelistir_bitir(ctx, uid, a, lvl, odenen):
+    """Aleti bir seviye yükseltir (ödeme çağıran tarafta alınmıştır)."""
+    e = env(ctx.guild.id, uid)
+    if e[a] != lvl:
+        raise ValueError("Seviye değişmiş")
+    e[a] = lvl + 1
+    isaretle22()
+    kareler = [discord.Embed(title="🔧 Geliştiriliyor...", description="`🔨 ▰▱▱▱`", color=0xE67E22),
+               discord.Embed(title="🔧 Geliştiriliyor...", description="`🔨 ▰▰▰▱`", color=0xE67E22)]
+    emoji = "🎣" if a == "olta" else "⛏️"
+    son = discord.Embed(title=f"{emoji} {a.capitalize()} geliştirildi!",
+                        description=f"Seviye **{lvl} → {lvl + 1}** • Ödenen: {odenen}\nNadir eşya şansın arttı.",
+                        color=0x57F287)
+    await anim_gonder(ctx, kareler, son, bekle=0.6)
+
+
+class GelistirOdemeView(discord.ui.View):
+    """Alet geliştirme: Dlax Coin ya da X Coin ile ödeme."""
+    def __init__(self, ctx, alet, lvl, bedel):
+        super().__init__(timeout=90)
+        self.ctx, self.alet, self.lvl, self.bedel = ctx, alet, lvl, bedel
+        import kopru
+        self.add_item(kopru.KOPRU.buton(bedel, self._x_ver))
+
+    async def interaction_check(self, interaction):
+        if interaction.user.id != self.ctx.author.id:
+            await interaction.response.send_message("❌ Bu buton sana ait değil.", ephemeral=True)
+            return False
+        return True
+
+    async def _x_ver(self, interaction):
+        import kopru
+        await gelistir_bitir(self.ctx, interaction.user.id, self.alet, self.lvl,
+                             f"{para(kopru.KOPRU.diger_fiyat(self.bedel))} X Coin")
+        return None
+
+    @discord.ui.button(label="Dlax ile Geliştir", emoji="🪙", style=discord.ButtonStyle.success)
+    async def dlax_ile(self, interaction, button):
+        self.stop()
+        gid, uid = self.ctx.guild.id, interaction.user.id
+        if not bakiye_kontrol(gid, uid, self.bedel):
+            return await interaction.response.edit_message(
+                content=f"❌ Bir sonraki seviye **{para(self.bedel)}** 🪙. Bakiyen yetmiyor.", embed=None, view=None)
+        await interaction.response.edit_message(content="🔧 Geliştiriliyor...", embed=None, view=None)
+        eko_ekle(gid, uid, -self.bedel)
+        try:
+            await gelistir_bitir(self.ctx, uid, self.alet, self.lvl, f"{para(self.bedel)} 🪙")
+        except ValueError:
+            eko_ekle(gid, uid, self.bedel)
+            await interaction.followup.send("❌ Aletin seviyesi değişmiş, paran iade edildi.", ephemeral=True)
+
+
 async def kur(bot, g):
     yukle()
     bot.add_dynamic_items(DogrulaButon)
@@ -28428,7 +28545,7 @@ def kutu_ac(e, tur):
 _KILIT = {}
 
 
-async def satin_al(uid, no):
+async def satin_al(uid, no, odeme="dlax"):
     """(başarılı_mı, mesaj). Kullanıcı başına kilit: çift tıklamayla iki kez ödeme alınmaz."""
     if no not in URUNLER:
         return False, "❌ Böyle bir ürün yok. `td!dukkan` ile listeye bak."
@@ -28439,35 +28556,50 @@ async def satin_al(uid, no):
             return False, f"ℹ️ **{ad}** zaten sende var. Kullanmak için `td!kullan {no}`."
         v15 = m("v15")
         c = v15.eko(0, uid)
-        if c["bakiye"] < fiyat:
+        if odeme != "xcoin" and c["bakiye"] < fiyat:
             return False, f"❌ Yetersiz altın. Gerekli: **{para(fiyat)} 🪙**, cüzdanın: **{para(c['bakiye'])} 🪙**."
         if tur == "xp":
             b = e["booster"]
             if b["bitis"] > time.time() and b["carpan"] != deger[0]:
                 return False, f"ℹ️ Şu an **x{int(b['carpan'])}** XP katlayıcın aktif. Bitince (<t:{int(b['bitis'])}:R>) farklı bir katlayıcı alabilirsin."
-        c["bakiye"] -= fiyat
-        e["harcanan"] += fiyat
-        yazi = f"{emoji} **{ad}** satın alındı! (-{para(fiyat)} 🪙)"
-        if tur in SLOT:
-            e["urun"][str(no)] = 1
-            if not e["kullan"].get(SLOT[tur]):
-                e["kullan"][SLOT[tur]] = no
-                yazi += "\n✅ Otomatik olarak kullanılıyor."
-            else:
-                yazi += f"\nKullanmak için: `td!kullan {no}`"
-        elif tur == "xp":
-            booster_ver(e, deger[0], deger[1])
-            yazi += f"\n⚡ XP x{deger[0]} aktif, bitiş: <t:{int(e['booster']['bitis'])}:R>"
-        elif tur == "kredi":
-            e["kredi"][deger[0]] = e["kredi"].get(deger[0], 0) + deger[1]
-            yazi += f"\n{'🤖' if deger[0] == 'ai' else '🗣️'} Ek hakkın: **{e['kredi'][deger[0]]}** (günlük limit dolunca otomatik kullanılır)"
-        elif tur == "kutu":
-            altin, metin = kutu_ac(e, deger)
-            if altin:
-                c["bakiye"] += altin
-            yazi += f"\n🎉 Kutudan çıkan: {metin}"
-        v15.isaretle()
-        isaretle()
+        x_odenen, islem_id = 0, None
+        if odeme == "xcoin":
+            import kopru
+            if not kopru.KOPRU:
+                return False, "❌ X Coin köprüsü şu an bağlı değil."
+            x_odenen = kopru.KOPRU.diger_fiyat(fiyat)
+            ok, bilgi, islem_id = await kopru.KOPRU.dus(uid, x_odenen)
+            if not ok:
+                return False, f"❌ X Coin ödemesi alınamadı: {bilgi}"
+        else:
+            c["bakiye"] -= fiyat
+        try:
+            e["harcanan"] += fiyat
+            yazi = f"{emoji} **{ad}** satın alındı! (" + (f"-{para(x_odenen)} X Coin" if x_odenen else f"-{para(fiyat)} 🪙") + ")"
+            if tur in SLOT:
+                e["urun"][str(no)] = 1
+                if not e["kullan"].get(SLOT[tur]):
+                    e["kullan"][SLOT[tur]] = no
+                    yazi += "\n✅ Otomatik olarak kullanılıyor."
+                else:
+                    yazi += f"\nKullanmak için: `td!kullan {no}`"
+            elif tur == "xp":
+                booster_ver(e, deger[0], deger[1])
+                yazi += f"\n⚡ XP x{deger[0]} aktif, bitiş: <t:{int(e['booster']['bitis'])}:R>"
+            elif tur == "kredi":
+                e["kredi"][deger[0]] = e["kredi"].get(deger[0], 0) + deger[1]
+                yazi += f"\n{'🤖' if deger[0] == 'ai' else '🗣️'} Ek hakkın: **{e['kredi'][deger[0]]}** (günlük limit dolunca otomatik kullanılır)"
+            elif tur == "kutu":
+                altin, metin = kutu_ac(e, deger)
+                if altin:
+                    c["bakiye"] += altin
+                yazi += f"\n🎉 Kutudan çıkan: {metin}"
+            v15.isaretle()
+            isaretle()
+        except Exception:
+            if x_odenen:
+                await kopru.KOPRU.iade_dene(islem_id, uid)   # ürün verilemedi: X Coin geri
+            raise
     asyncio.create_task(say(uid, "alisveris"))
     return True, yazi
 
@@ -28483,6 +28615,15 @@ KAZANC = {
 }
 KAZANC_AD = {"mesaj": "💬 Mesaj", "komut": "⌨️ Komut", "tepki": "😀 Tepki", "ses": "🔊 Sesli kanal", "ai": "🤖 Yapay zeka"}
 PREMIUM_KAZANC = {1: 1.25, 2: 1.5, 3: 2.0}
+
+
+def _etk():
+    """v47 altın etkinliği çarpanı (hafta sonu x2 vb.)."""
+    try:
+        mod = sys.modules.get("v47")
+        return mod.carpan() if mod else 1.0
+    except Exception:
+        return 1.0
 
 
 def kaz_carpan(uid):
@@ -28510,7 +28651,7 @@ def kazan(uid, tur, n=1):
     k = kaz_kaydi(uid)
     if simdi - k["son"].get(tur, 0) < bekle:
         return 0, False
-    c = kaz_carpan(uid)
+    c = kaz_carpan(uid) * _etk()
     kalan = int(tavan * c) - k["src"].get(tur, 0)
     if kalan <= 0:
         return 0, False
@@ -28648,7 +28789,7 @@ def say_bg(uid, tur, n=1, guild=None):
 
 
 async def _odul(uid, g, guild, mesaj):
-    m("v15").eko_ekle(0, uid, g["a"])
+    m("v15").eko_ekle(0, uid, int(g["a"] * _etk()))
     if guild is not None and g["x"]:
         uye = guild.get_member(uid)
         if uye is not None:
@@ -28770,6 +28911,15 @@ class Onay(discord.ui.View):
     def __init__(self, uid, no):
         super().__init__(timeout=60)
         self.uid, self.no = uid, no
+        try:
+            import kopru
+            if kopru.KOPRU:
+                fiyat = kopru.KOPRU.diger_fiyat(URUNLER[no][3])
+                xb = discord.ui.Button(label=f"X Coin ile Al • {para(fiyat)}", emoji="🔁", style=discord.ButtonStyle.primary)
+                xb.callback = self.x_ile
+                self.add_item(xb)
+        except Exception as hata:
+            print(f"Köprü butonu eklenemedi: {hata!r}")
 
     async def interaction_check(self, interaction):
         if interaction.user.id != self.uid:
@@ -28782,6 +28932,12 @@ class Onay(discord.ui.View):
         self.stop()
         ok, mesaj = await satin_al(self.uid, self.no)
         await interaction.response.edit_message(content=mesaj, embed=None, view=None)
+
+    async def x_ile(self, interaction):
+        self.stop()
+        await interaction.response.defer()   # köprü isteği 3 saniyeden uzun sürebilir
+        ok, mesaj = await satin_al(self.uid, self.no, odeme="xcoin")
+        await interaction.edit_original_response(content=mesaj, embed=None, view=None)
 
     @discord.ui.button(label="İptal", emoji="✖️", style=discord.ButtonStyle.secondary)
     async def iptal(self, interaction, button):
@@ -28960,7 +29116,7 @@ class V45Cog(commands.Cog):
         """💰 Bugün hangi işten ne kadar altın kazandın? (günlük tavanlar)"""
         uid = ctx.author.id
         k = kaz_kaydi(uid)
-        c = kaz_carpan(uid)
+        c = kaz_carpan(uid) * _etk()
         satir, toplam = [], 0
         for t, (_, tavan, _) in KAZANC.items():
             a = k["src"].get(t, 0)
@@ -29082,7 +29238,7 @@ from discord.ext import commands
 DOSYA = "veri_v46.json"
 DURUM = {"kirli": False}
 G = {}
-veri = {"secim": {}, "oy": {}, "kul": {}}
+veri = {"secim": {}, "oy": {}, "kul": {}, "yanit": {}}
 
 PLAN_AD = {0: "Ücretsiz", 1: "Pro", 2: "Max", 3: "Ultra"}
 PLAN_EMOJI = {0: "🆓", 1: "💠", 2: "💎", 3: "👑"}
@@ -29267,12 +29423,61 @@ async def tts_uret(metin):
         return None, "seslendirme hatası"
 
 
+# ======================================================================= Kalıcı buton kaydı
+RESIM_KLASOR = "veri_v46_resim"
+KALICI_MAX = 400           # en son bu kadar cevabın butonu bot yeniden başlasa da çalışır
+KALICI_GUN = 14            # bundan eski kayıtlar açılışta silinir
+RESIM_SINIR = 3_000_000    # bundan büyük görseller diske yazılmaz (yeniden dene görselsiz çalışır)
+CANLI = {}                 # {mesaj_id(str): YanitView} ekleme sırası = eskilik sırası
+SES_ONBELLEK = {}          # {anahtar: mp3 baytları}, en fazla 20
+
+
+def resim_yaz(mid, resimler):
+    yollar = []
+    if not resimler or sum(len(b) for _, b in resimler) > RESIM_SINIR:
+        return yollar
+    os.makedirs(RESIM_KLASOR, exist_ok=True)
+    for i, (ad, bayt) in enumerate(resimler):
+        yol = os.path.join(RESIM_KLASOR, f"{mid}_{i}.bin")
+        with open(yol, "wb") as f:
+            f.write(bayt)
+        yollar.append([ad, yol])
+    return yollar
+
+
+def resim_oku(mid):
+    sonuc = []
+    for ad, yol in veri["yanit"].get(str(mid), {}).get("res", []):
+        try:
+            with open(yol, "rb") as f:
+                sonuc.append((ad, f.read()))
+        except OSError:
+            pass
+    return sonuc
+
+
+def yanit_sil(mid):
+    """Kaydı, dosyalarını ve canlı görünümü kaldırır."""
+    mid = str(mid)
+    kayit = veri["yanit"].pop(mid, None)
+    v = CANLI.pop(mid, None)
+    if v is not None:
+        v.stop()
+    if kayit:
+        for _, yol in kayit.get("res", []):
+            try:
+                os.remove(yol)
+            except OSError:
+                pass
+        isaretle()
+
+
 class ModelSecim(discord.ui.Select):
     def __init__(self, view_, plan, mevcut):
         secenek = [discord.SelectOption(label=x["ad"], value=x["ad"], default=(x["ad"] == mevcut),
                                         description=f"Güç {x['guc']}/10 • {x['aciklama']}"[:100], emoji=GORSEL[x["plan"]])
                    for x in izinli(plan)]
-        super().__init__(placeholder=f"🤖 {mevcut} • modeli değiştir", options=secenek[:25], row=0)
+        super().__init__(placeholder=f"🤖 {mevcut} • modeli değiştir", options=secenek[:25], row=0, custom_id="dlax_yv_model")
         self.v = view_
 
     async def callback(self, interaction):
@@ -29281,24 +29486,90 @@ class ModelSecim(discord.ui.Select):
 
 class YanitView(discord.ui.View):
     def __init__(self, cog, kullanici, guild, soru, resimler, cevap, tek_parca):
-        super().__init__(timeout=900)
+        super().__init__(timeout=None)   # kalıcı: butonlar süre dolunca kalkmaz, bot yeniden başlasa da çalışır
         self.cog, self.kullanici, self.guild = cog, kullanici, guild
         self.soru, self.cevap, self.tek_parca = soru, cevap, tek_parca
-        self.resimler = resimler if sum(len(b) for _, b in resimler) < 12_000_000 else []
+        self._mesaj = None
+        self._mid_sakla = 0
+        self._resimler = resimler if sum(len(b) for _, b in resimler) < 12_000_000 else []
         self.model = getattr(cevap, "model", "")
-        self.mesaj = None
         self.oylar = set()
-        self.ses_bayt = None
         self.mesgul = False
         self.plan_ = None
         self.secim = None
 
     async def hazirla(self):
-        """Model menüsünü ekler (plan kişiye göre belirlenir)."""
+        """Plan bilgisini alır. Model her cevapta seçilmez, `td!model` komutuyla seçilir."""
         self.plan_ = await plan_al(self.cog.bot, self.guild.id, self.kullanici.id)
-        self.secim = ModelSecim(self, self.plan_, self.model)
-        self.add_item(self.secim)
         return self
+
+    # ---- kalıcılık
+    def _anahtar(self):
+        return (self._mesaj.id if self._mesaj is not None else self._mid_sakla) or id(self)
+
+    @property
+    def mesaj(self):
+        return self._mesaj
+
+    @mesaj.setter
+    def mesaj(self, deger):
+        self._mesaj = deger
+        if deger is not None:
+            self._kalici_yaz()
+
+    @property
+    def resimler(self):
+        return self._resimler if self._resimler is not None else resim_oku(self._anahtar())
+
+    @property
+    def ses_bayt(self):
+        return SES_ONBELLEK.get(self._anahtar())
+
+    @ses_bayt.setter
+    def ses_bayt(self, deger):
+        if deger is None:
+            SES_ONBELLEK.pop(self._anahtar(), None)
+            return
+        SES_ONBELLEK[self._anahtar()] = deger
+        while len(SES_ONBELLEK) > 20:
+            SES_ONBELLEK.pop(next(iter(SES_ONBELLEK)))
+
+    def _kalici_yaz(self):
+        """Cevabı diske yazar, bellekteki ağır verileri bırakır; son KALICI_MAX cevap canlı tutulur."""
+        if self._mesaj is None:
+            return
+        try:
+            mid = str(self._mesaj.id)
+            if self._resimler is not None:
+                yollar = resim_yaz(mid, self._resimler)
+                self._resimler = None
+            else:
+                yollar = veri["yanit"].get(mid, {}).get("res", [])
+            metin = str(self.cevap)[:3000]
+            c = AiMetin(metin)
+            c.ok, c.model = getattr(self.cevap, "ok", True), self.model
+            self.cevap, self.soru = c, self.soru[:4000]
+            veri["yanit"][mid] = {"k": self.kullanici.id, "g": self.guild.id, "soru": self.soru, "cevap": metin,
+                                  "model": self.model, "tek": bool(self.tek_parca), "t": int(time.time()),
+                                  "oy": list(self.oylar), "res": yollar}
+            CANLI.pop(mid, None)
+            CANLI[mid] = self
+            while len(CANLI) > KALICI_MAX:
+                yanit_sil(next(iter(CANLI)))
+            isaretle()
+        except Exception as e:
+            print(f"v46 buton kaydı hatası: {e!r}")
+
+    @classmethod
+    def kayittan(cls, cog, guild, mid, kayit):
+        """Diskteki kayıttan, bot yeniden başladıktan sonra butonları geri kurar."""
+        cevap = AiMetin(kayit["cevap"])
+        cevap.ok, cevap.model = True, kayit["model"]
+        v = cls(cog, discord.Object(id=kayit["k"]), guild, kayit["soru"], [], cevap, kayit["tek"])
+        v._resimler = None
+        v._mid_sakla = int(mid)
+        v.oylar = set(kayit.get("oy", []))
+        return v
 
     async def on_timeout(self):
         if self.mesaj is not None:
@@ -29314,6 +29585,7 @@ class YanitView(discord.ui.View):
         if interaction.user.id in self.oylar:
             return await interaction.response.send_message("Zaten oy verdin.", ephemeral=True)
         self.oylar.add(interaction.user.id)
+        self._kalici_yaz()
         o = veri["oy"].setdefault(self.model, [0, 0])
         o[yon] += 1
         isaretle()
@@ -29322,19 +29594,19 @@ class YanitView(discord.ui.View):
         else:
             await interaction.response.send_message("👎 Not aldım. 🔄 ile tekrar deneyebilir ya da menüden başka model seçebilirsin.", ephemeral=True)
 
-    @discord.ui.button(emoji="👍", style=discord.ButtonStyle.secondary, row=1)
+    @discord.ui.button(emoji="👍", style=discord.ButtonStyle.secondary, row=1, custom_id="dlax_yv_up")
     async def begen(self, interaction, button):
         await self.oy(interaction, 0)
 
-    @discord.ui.button(emoji="👎", style=discord.ButtonStyle.secondary, row=1)
+    @discord.ui.button(emoji="👎", style=discord.ButtonStyle.secondary, row=1, custom_id="dlax_yv_down")
     async def begenme(self, interaction, button):
         await self.oy(interaction, 1)
 
-    @discord.ui.button(label="Yeniden dene", emoji="🔄", style=discord.ButtonStyle.primary, row=1)
+    @discord.ui.button(label="Yeniden dene", emoji="🔄", style=discord.ButtonStyle.primary, row=1, custom_id="dlax_yv_tekrar")
     async def tekrar(self, interaction, button):
         await self.yeniden(interaction, None, kalici=False)
 
-    @discord.ui.button(label="Sesli söyle", emoji="🔊", style=discord.ButtonStyle.success, row=1)
+    @discord.ui.button(label="Sesli söyle", emoji="🔊", style=discord.ButtonStyle.success, row=1, custom_id="dlax_yv_ses")
     async def sesli(self, interaction, button):
         uid = interaction.user.id
         v20 = sys.modules["v20"]
@@ -29399,10 +29671,12 @@ class YanitView(discord.ui.View):
                     if i == len(parca) - 1:
                         yeni.mesaj = s
                 yeni.tek_parca = False
+                yeni._kalici_yaz()
                 try:
                     await interaction.message.edit(view=None)
                 except discord.HTTPException:
                     pass
+                yanit_sil(interaction.message.id)
                 self.stop()
         finally:
             self.mesgul = False
@@ -29461,6 +29735,52 @@ class ModelView(discord.ui.View):
 class V46Cog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
+        self._geri = None
+
+    async def cog_load(self):
+        self._geri = asyncio.create_task(self.geri_yukle())
+
+    async def cog_unload(self):
+        if self._geri:
+            self._geri.cancel()
+
+    async def geri_yukle(self):
+        """Bot yeniden başlayınca son cevapların butonlarını yeniden bağlar."""
+        try:
+            await self.bot.wait_until_ready()
+            await asyncio.sleep(5)                       # HizliAI (yapay zeka) yüklensin
+            cog = self.bot.get_cog("HizliAI")
+            if cog is None:
+                print("v46: HizliAI bulunamadı, kalıcı butonlar geri yüklenemedi")
+                return
+            simdi = time.time()
+            sayi = 0
+            for mid, k in sorted(veri["yanit"].items(), key=lambda x: x[1].get("t", 0)):
+                if simdi - k.get("t", 0) > KALICI_GUN * 86400:
+                    yanit_sil(mid)
+                    continue
+                g = self.bot.get_guild(k["g"])
+                if g is None:
+                    continue
+                try:
+                    v = YanitView.kayittan(cog, g, mid, k)
+                    self.bot.add_view(v, message_id=int(mid))
+                    CANLI[mid] = v
+                    sayi += 1
+                except Exception as e:
+                    print(f"v46 buton geri yükleme hatası ({mid}): {e!r}")
+            while len(CANLI) > KALICI_MAX:
+                yanit_sil(next(iter(CANLI)))
+            print(f"v46: {sayi} yapay zeka cevap butonu geri yüklendi")
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            print(f"v46 geri yükleme hatası: {e!r}")
+
+    @commands.Cog.listener()
+    async def on_raw_message_delete(self, payload):
+        if str(payload.message_id) in veri["yanit"]:
+            yanit_sil(payload.message_id)
 
     @commands.hybrid_command(name="model", aliases=["modeller", "aimodel", "modelsec"], usage="[model adı]")
     async def model(self, ctx, *, ad: str = ""):
@@ -29809,6 +30129,420 @@ class Kopru:
                 self._aktif.discard(uid)
         b.callback = cb
         return b
+'''
+
+MODUL_KAYNAK["v47"] = r'''# -*- coding: utf-8 -*-
+"""
+THEDLAX BOT v5.0 - 🪙 Altın etkinlikleri (hepsi otomatik, tüm sunucularda ortak)
+
+• Altın yağmuru ve hazine avı: bot kendi kendine aktif sunucuların sohbet kanallarına düşürür.
+• Çift altın: hafta sonları otomatik x2 (td!etkinlikmod ile istediğin zaman x2-x5 etkinlik açabilirsin).
+• td!saatlik: saatte bir bonus.  td!kasa: günlük kasa.
+• Giriş serisi: her gün yaz, 3/7/14/30/60/100. günde büyük ödül.
+• Seviye kilometre taşları: 5/10/25/50/75/100. seviyede büyük ödül (her sezon yeniden).
+• Topluluk hedefi: bugünkü toplam mesaj hedefi geçilince ≥5 mesaj yazan herkese ödül.
+
+Ayarlar: aşağıdaki sabitler. Veri: veri_v47.json
+"""
+import os
+import sys
+import json
+import time
+import random
+import asyncio
+import datetime
+
+import discord
+from discord.ext import commands
+
+DOSYA = "veri_v47.json"
+TR = datetime.timezone(datetime.timedelta(hours=3))
+DURUM = {"kirli": False}
+G = {}
+veri = {"mod": {"c": 1, "bitis": 0, "ad": ""}, "saatlik": {}, "kasa": {}, "seri": {}, "ms": {},
+        "hedef": {"gun": "", "say": 0, "hedef": 1000, "tamam": False, "kisi": {}, "dun": 0}, "son": {"olay": 0}}
+
+SAATLIK = (100, 250)
+KASA_GUN = 86400
+SERI_ODUL = {3: 1_000, 7: 3_000, 14: 6_000, 30: 15_000, 60: 30_000, 100: 60_000}
+SEVIYE_ODUL = {5: 2_000, 10: 5_000, 25: 15_000, 50: 40_000, 75: 80_000, 100: 150_000}
+HEDEF_MIN, HEDEF_ODUL, HEDEF_KISI_MIN_MESAJ = 1000, 750, 5
+YAGMUR = (400, 1500)
+HAZINE = (800, 2500)
+OLAY_ARA = (2.5 * 3600, 5 * 3600)       # iki otomatik olay arası (sn)
+OLAY_SAAT = (9, 24)                     # sadece bu saatler arasında (TR)
+OLAY_SUNUCU = 3                         # bir seferde en fazla kaç aktif sunucuya
+AKTIF_DK = 30                           # kanalda son mesaj bu kadar dakika içindeyse "aktif"
+KELIMELER = ["altinkapi", "hazine", "elmas", "gumus", "yakut", "zumrut", "kervan", "define", "safir", "sandik"]
+
+HAZINELER = {}                          # {kanal_id: (kelime, miktar, bitis)}
+
+
+def m(ad):
+    return sys.modules[ad]
+
+
+def bugun():
+    return datetime.datetime.now(TR).strftime("%Y-%m-%d")
+
+
+def dun():
+    return (datetime.datetime.now(TR) - datetime.timedelta(days=1)).strftime("%Y-%m-%d")
+
+
+def para(n):
+    return f"{int(n):,}".replace(",", ".")
+
+
+def isaretle():
+    DURUM["kirli"] = True
+
+
+def yukle():
+    try:
+        with open(DOSYA, "r", encoding="utf-8") as f:
+            v = json.load(f)
+        for k in veri:
+            if isinstance(v.get(k), dict):
+                veri[k].update(v[k])
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError) as e:
+        print(f"v47 verisi okunamadı: {e!r}")
+
+
+def kaydet():
+    try:
+        gecici = DOSYA + ".tmp"
+        with open(gecici, "w", encoding="utf-8") as f:
+            json.dump(veri, f, ensure_ascii=False)
+        os.replace(gecici, DOSYA)
+        DURUM["kirli"] = False
+    except OSError as e:
+        print(f"v47 verisi kaydedilemedi: {e!r}")
+
+
+async def kaydet_dongusu():
+    while True:
+        await asyncio.sleep(60)
+        if DURUM["kirli"]:
+            kaydet()
+
+
+# ======================================================================= çarpan
+def carpan():
+    """Aktif altın çarpanı: elle açılan etkinlik, yoksa hafta sonu x2."""
+    mod = veri["mod"]
+    if mod["bitis"] > time.time():
+        return float(mod["c"])
+    return 2.0 if datetime.datetime.now(TR).weekday() >= 5 else 1.0
+
+
+def etkinlik_yazi():
+    mod = veri["mod"]
+    if mod["bitis"] > time.time():
+        return f"🎉 **{mod['ad'] or 'Altın etkinliği'}** x{mod['c']:g} (bitiş <t:{int(mod['bitis'])}:R>)"
+    if datetime.datetime.now(TR).weekday() >= 5:
+        return "🎉 **Hafta sonu etkinliği** x2 altın"
+    return ""
+
+
+def prem(uid):
+    try:
+        return m("v45").kaz_carpan(uid)
+    except Exception:
+        return 1.0
+
+
+def ver(uid, miktar):
+    m("v15").eko_ekle(0, uid, int(miktar))
+    m("v15").isaretle()
+
+
+# ======================================================================= seviye kilometre taşı
+def sezon_anahtari():
+    try:
+        return str(m("v42").veri["sezon"])
+    except Exception:
+        return "0"
+
+
+def ms_ver(uid, seviye):
+    """Seviye atlayınca çağrılır (v15). Kilometre taşıysa altın yatırır, miktarı döner."""
+    n = SEVIYE_ODUL.get(int(seviye))
+    if not n:
+        return 0
+    liste = veri["ms"].setdefault(str(uid), [])
+    anahtar = f"{sezon_anahtari()}:{seviye}"
+    if anahtar in liste:
+        return 0
+    liste.append(anahtar)
+    n = int(n * min(carpan(), 2.0))
+    ver(uid, n)
+    isaretle()
+    return n
+
+
+def ms_yazi(seviye):
+    n = SEVIYE_ODUL.get(int(seviye))
+    return f"\n🎁 Kilometre taşı: **+{para(n)} 🪙**" if n else ""
+
+
+# ======================================================================= seri ve hedef
+def seri_isle(uid):
+    """Günün ilk mesajında çağrılır. (seri, ödül) döner; bugün zaten işlendiyse (0, 0)."""
+    s = veri["seri"].setdefault(str(uid), {"n": 0, "son": ""})
+    if s["son"] == bugun():
+        return 0, 0
+    s["n"] = s["n"] + 1 if s["son"] == dun() else 1
+    s["son"] = bugun()
+    odul = 0
+    if s["n"] in SERI_ODUL:
+        odul = int(SERI_ODUL[s["n"]] * min(carpan(), 2.0))
+        ver(uid, odul)
+    isaretle()
+    return s["n"], odul
+
+
+def hedef_say(uid):
+    """Her mesajda çağrılır. Hedef geçilince ödül alacakların listesini döner (yalnız bir kez)."""
+    h = veri["hedef"]
+    if h["gun"] != bugun():
+        h["dun"] = h["say"] if h["gun"] else 0
+        h["gun"], h["say"], h["tamam"], h["kisi"] = bugun(), 0, False, {}
+        h["hedef"] = max(HEDEF_MIN, int(h["dun"] * 1.1))
+    h["say"] += 1
+    h["kisi"][str(uid)] = h["kisi"].get(str(uid), 0) + 1
+    isaretle()
+    if h["say"] >= h["hedef"] and not h["tamam"]:
+        h["tamam"] = True
+        return [int(u) for u, n in h["kisi"].items() if n >= HEDEF_KISI_MIN_MESAJ]
+    return []
+
+
+# ======================================================================= otomatik olaylar
+def aktif_kanal(g):
+    try:
+        ch = m("v41").kanal_sec(g)
+    except Exception:
+        return None
+    if ch is None or not ch.last_message_id:
+        return None
+    yas = (discord.utils.utcnow() - discord.utils.snowflake_time(ch.last_message_id)).total_seconds()
+    return ch if yas <= AKTIF_DK * 60 else None
+
+
+class YagmurView(discord.ui.View):
+    def __init__(self, miktar):
+        super().__init__(timeout=600)
+        self.miktar, self.alan, self.mesaj = miktar, None, None
+
+    @discord.ui.button(label="Topla!", emoji="🪙", style=discord.ButtonStyle.success)
+    async def topla(self, interaction, button):
+        if self.alan is not None:
+            return await interaction.response.send_message("😢 Biri senden önce topladı.", ephemeral=True)
+        self.alan = interaction.user.id
+        self.stop()
+        ver(interaction.user.id, self.miktar)
+        e = discord.Embed(title="🪙 Altın yağmuru bitti", color=0xF1C40F,
+                          description=f"{interaction.user.mention} en hızlı davrandı ve **{para(self.miktar)} 🪙** kazandı!")
+        await interaction.response.edit_message(embed=e, view=None)
+
+    async def on_timeout(self):
+        if self.alan is None and self.mesaj is not None:
+            try:
+                await self.mesaj.edit(content=None, embed=discord.Embed(title="🪙 Altın yağmuru kimse almadan bitti", color=0x95A5A6), view=None)
+            except discord.HTTPException:
+                pass
+
+
+async def olay_gonder(ch, tur=None):
+    tur = tur or random.choice(["yagmur", "yagmur", "hazine"])
+    c = carpan()
+    try:
+        if tur == "yagmur":
+            miktar = int(random.randint(*YAGMUR) * c)
+            v = YagmurView(miktar)
+            e = discord.Embed(title="🪙 ALTIN YAĞMURU!", color=0xF1C40F,
+                              description=f"Gökyüzünden **{para(miktar)} 🪙** düştü! İlk basan alır 👇" + (f"\n{etkinlik_yazi()}" if c > 1 else ""))
+            v.mesaj = await ch.send(embed=e, view=v)
+        else:
+            kelime = random.choice(KELIMELER)
+            miktar = int(random.randint(*HAZINE) * c)
+            HAZINELER[ch.id] = (kelime, miktar, time.time() + 300)
+            e = discord.Embed(title="🗺️ HAZİNE AVI!", color=0xE67E22,
+                              description=f"Gizli kelime: **`{kelime}`**\nBu kanala **ilk yazan** **{para(miktar)} 🪙** kazanır! (5 dakika)")
+            await ch.send(embed=e)
+        return True
+    except (discord.Forbidden, discord.HTTPException) as ex:
+        print(f"v47 olay gönderilemedi ({ch.guild.name}): {ex!r}")
+        return False
+
+
+async def olay_dongusu(bot):
+    await bot.wait_until_ready()
+    if not veri["son"]["olay"]:
+        veri["son"]["olay"] = time.time() + random.uniform(*OLAY_ARA)
+    while True:
+        try:
+            await asyncio.sleep(90)
+            saat = datetime.datetime.now(TR).hour
+            if time.time() < veri["son"]["olay"] or not (OLAY_SAAT[0] <= saat < OLAY_SAAT[1]):
+                continue
+            adaylar = [c for c in (aktif_kanal(g) for g in bot.guilds) if c is not None]
+            random.shuffle(adaylar)
+            for ch in adaylar[:OLAY_SUNUCU]:
+                await olay_gonder(ch)
+                await asyncio.sleep(2)
+            veri["son"]["olay"] = time.time() + random.uniform(*OLAY_ARA)
+            isaretle()
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            print(f"v47 olay döngüsü hatası: {e!r}")
+
+
+# ======================================================================= komutlar
+class V47Cog(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+
+    @commands.Cog.listener()
+    async def on_message(self, mesaj):
+        if mesaj.author.bot or mesaj.guild is None:
+            return
+        uid = mesaj.author.id
+        h = HAZINELER.get(mesaj.channel.id)
+        if h:
+            kelime, miktar, bitis = h
+            if time.time() > bitis:
+                HAZINELER.pop(mesaj.channel.id, None)
+            elif mesaj.content.strip().lower() == kelime:
+                HAZINELER.pop(mesaj.channel.id, None)
+                ver(uid, miktar)
+                try:
+                    await mesaj.reply(f"🗺️ **Hazineyi buldun!** +**{para(miktar)} 🪙**", mention_author=False)
+                except discord.HTTPException:
+                    pass
+        n, odul = seri_isle(uid)
+        if odul:
+            try:
+                await mesaj.reply(f"🔥 **{n} günlük seri!** Ödül: **+{para(odul)} 🪙**", mention_author=False)
+            except discord.HTTPException:
+                pass
+        alacak = hedef_say(uid)
+        if alacak:
+            c = min(carpan(), 2.0)
+            for u in alacak:
+                ver(u, HEDEF_ODUL * c)
+            try:
+                await mesaj.channel.send(f"🎉 **Topluluk hedefi tamamlandı!** Bugün en az {HEDEF_KISI_MIN_MESAJ} mesaj yazan **{len(alacak)} kişiye** "
+                                         f"**+{para(HEDEF_ODUL * c)} 🪙** yattı. Hedef: {para(veri['hedef']['hedef'])} mesaj.")
+            except discord.HTTPException:
+                pass
+
+    @commands.command(name="saatlik")
+    async def saatlik(self, ctx):
+        """⏰ Saatte bir altın bonusu al"""
+        uid = str(ctx.author.id)
+        kalan = veri["saatlik"].get(uid, 0) + 3600 - time.time()
+        if kalan > 0:
+            return await ctx.send(f"⏳ Bir sonraki saatlik bonusun <t:{int(time.time() + kalan)}:R>.")
+        miktar = int(random.randint(*SAATLIK) * carpan() * prem(ctx.author.id))
+        veri["saatlik"][uid] = time.time()
+        ver(ctx.author.id, miktar)
+        isaretle()
+        await ctx.send(f"⏰ **+{para(miktar)} 🪙** saatlik bonus! " + etkinlik_yazi())
+
+    @commands.command(name="kasa", aliases=["gunlukkasa"])
+    async def kasa(self, ctx):
+        """🎁 Günlük bedava kasa: altın, XP katlayıcı ya da ek yapay zeka hakkı çıkar"""
+        uid = str(ctx.author.id)
+        if veri["kasa"].get(uid) == bugun():
+            return await ctx.send("📦 Bugünkü kasanı zaten açtın, yarın tekrar gel.")
+        veri["kasa"][uid] = bugun()
+        isaretle()
+        c = carpan() * prem(ctx.author.id)
+        r = random.random()
+        v45 = m("v45")
+        if r < 0.70:
+            n = int(random.randint(500, 2500) * c)
+            ver(ctx.author.id, n)
+            yazi = f"🪙 **{para(n)}** altın"
+        elif r < 0.85:
+            n = int(random.randint(3000, 6000) * c)
+            ver(ctx.author.id, n)
+            yazi = f"💰 **{para(n)}** altın (büyük ödül!)"
+        elif r < 0.93:
+            e = v45.env(ctx.author.id)
+            e["kredi"]["ai"] = e["kredi"].get("ai", 0) + 5
+            v45.isaretle()
+            yazi = "🤖 **+5 ek yapay zeka hakkı**"
+        elif r < 0.98:
+            e = v45.env(ctx.author.id)
+            if v45.booster_ver(e, 2, 3600):
+                v45.isaretle()
+                yazi = "⚡ **XP x2 (1 saat)**"
+            else:
+                n = int(2000 * c)
+                ver(ctx.author.id, n)
+                yazi = f"🪙 **{para(n)}** altın"
+        else:
+            n = int(15000 * c)
+            ver(ctx.author.id, n)
+            yazi = f"🎰 **JACKPOT! {para(n)}** altın"
+        await ctx.send(f"🎁 {ctx.author.mention} kasayı açtı: {yazi}", allowed_mentions=discord.AllowedMentions.none())
+
+    @commands.command(name="seri", aliases=["girisserisi"])
+    async def seri(self, ctx):
+        """🔥 Günlük giriş serin ve sıradaki ödüller"""
+        s = veri["seri"].get(str(ctx.author.id), {"n": 0, "son": ""})
+        aktif = s["son"] in (bugun(), dun())
+        n = s["n"] if aktif else 0
+        sonraki = next((g for g in sorted(SERI_ODUL) if g > n), None)
+        satir = " • ".join(f"{g}. gün **{para(o)}**" for g, o in SERI_ODUL.items())
+        await ctx.send(f"🔥 Serin: **{n} gün**" + (f" (bugün yazdın ✅)" if s["son"] == bugun() else " (bugün yaz, seri sürsün)")
+                       + (f"\nSıradaki ödül: **{sonraki}. gün** ({para(SERI_ODUL[sonraki])} 🪙)" if sonraki else "\nTüm seri ödüllerini aldın! 👑")
+                       + f"\nÖdüller: {satir}")
+
+    @commands.command(name="etkinlikmod", usage="<çarpan 2-5> <saat> [ad] | kapat")
+    @commands.is_owner()
+    async def etkinlikmod(self, ctx, carpan_: str = "", saat: int = 0, *, ad: str = ""):
+        """🎉 (Bot sahibi) Tüm sunucularda x2-x5 altın etkinliği başlat/durdur (hafta sonu zaten otomatik x2)"""
+        if carpan_.lower() in ("kapat", "kapa", "bitir"):
+            veri["mod"] = {"c": 1, "bitis": 0, "ad": ""}
+            isaretle()
+            return await ctx.send("🔕 Etkinlik kapatıldı.")
+        try:
+            c = float(carpan_.replace(",", "."))
+        except ValueError:
+            return await ctx.send(f"Kullanım: `td!etkinlikmod <çarpan> <saat> [ad]` • `td!etkinlikmod kapat`\nŞu an: {etkinlik_yazi() or 'etkinlik yok'}")
+        if not (1.5 <= c <= 5 and 1 <= saat <= 168):
+            return await ctx.send("❌ Çarpan 1,5–5, süre 1–168 saat olmalı.")
+        veri["mod"] = {"c": c, "bitis": time.time() + saat * 3600, "ad": ad[:40] or "Altın etkinliği"}
+        isaretle()
+        await ctx.send(f"✅ {etkinlik_yazi()} başladı. Pasif kazanç, görev, saatlik, kasa, yağmur ve hazine ödülleri etkilenir.")
+
+    @commands.command(name="altinyagmuru", aliases=["yagmurtest"])
+    @commands.is_owner()
+    async def altinyagmuru(self, ctx, tur: str = ""):
+        """🪙 (Bot sahibi) Bu kanala hemen altın yağmuru ya da hazine avı düşür (test)"""
+        await olay_gonder(ctx.channel, "hazine" if tur.lower().startswith("h") else "yagmur")
+
+
+async def kur(bot, g):
+    yukle()
+    G["bot"] = bot
+    await bot.add_cog(V47Cog(bot))
+    bot._v47_kayit = asyncio.create_task(kaydet_dongusu())
+    bot._v47_olay = asyncio.create_task(olay_dongusu(bot))
+    ek = g.get("EK_KATEGORILER")
+    if ek is not None:
+        ek["🪙 Altın Etkinlikleri (v5.0)"] = [
+            "Otomatik: 🪙 altın yağmuru ve 🗺️ hazine avı (aktif sohbetlere kendiliğinden düşer), 🎉 hafta sonu x2 altın, 🎁 seviye kilometre taşları (5/10/25/50/75/100), 🎯 topluluk hedefi",
+            "`saatlik` Saatlik bonus  •  `kasa` Günlük kasa  •  `seri` Giriş serisi ödülleri (3/7/14/30/60/100. gün)",
+            "`etkinlikmod <çarpan> <saat> [ad]` / `kapat` (sahip) x2-x5 etkinlik  •  `altinyagmuru [hazine]` (sahip) hemen düşür",
+        ]
 '''
 
 # 🩺 Kendini onarma: modüller yüklenmeden ÖNCE bozuk veriyi onar ve döngü bekçisini devreye al
