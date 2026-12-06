@@ -30575,7 +30575,6 @@ THEDLAX BOT v5.0 - 🏆 Boss, Keşif, Günün Sorusu, Haftalık Lig, 50 Başarı
 
 • td!boss / otomatik boss: butona basıp saldır, boss ölünce hasara göre ödül paylaşılır.
 • td!kesif: 1/4/8 saatlik sefere çık, süre dolunca td!kesif ile ganimeti al.
-• td!gununsorusu: günde bir soru, doğru bilene altın.
 • td!lig: haftalık puan yarışı (mesaj/komut), pazartesi 00:00'da ilk 10'a ödül.
 • td!basarilar: 50 yeni başarım, hepsi altın verir.
 • td!referans @kişi: seni sunucuya kim getirdi? Yeni üye aktif olunca ikisi de ödül alır.
@@ -30604,7 +30603,6 @@ veri = {"say": {}, "basarim": {}, "kesif": {}, "gs": {}, "lig": {"hafta": "", "p
 LIG_ODUL = [20_000, 12_000, 8_000, 5_000, 4_000, 3_000, 2_500, 2_000, 1_500, 1_000]
 LIG_GUNLUK_MAX = 300            # kişi başı günlük en fazla lig puanı (spam kasılamaz)
 KESIF = {1: ((300, 900), "1 saat"), 4: ((1500, 4000), "4 saat"), 8: ((3500, 9000), "8 saat")}
-SORU_ODUL = 600
 REF_ODUL_VEREN, REF_ODUL_ALAN, REF_MIN_MESAJ, REF_MIN_HESAP_GUN, REF_AYLIK_MAX = 2000, 1000, 20, 14, 10
 BOSS_ARA = (6 * 3600, 10 * 3600)
 BOSS_SAAT = (10, 24)
@@ -30749,73 +30747,6 @@ def basarim_kontrol(uid):
     if yeni:
         isaretle()
     return yeni
-
-
-# ======================================================================= GÜNÜN SORUSU
-SORULAR = [
-    ("Türkiye'nin başkenti neresidir?", "Ankara", ["İstanbul", "İzmir", "Bursa"]),
-    ("Dünyanın en büyük okyanusu hangisidir?", "Pasifik", ["Atlas", "Hint", "Arktik"]),
-    ("Suyun kimyasal formülü nedir?", "H2O", ["CO2", "O2", "NaCl"]),
-    ("Güneş sistemindeki en büyük gezegen hangisidir?", "Jüpiter", ["Satürn", "Neptün", "Dünya"]),
-    ("Atom numarası 1 olan element hangisidir?", "Hidrojen", ["Helyum", "Oksijen", "Karbon"]),
-    ("İstanbul hangi yıl fethedildi?", "1453", ["1071", "1299", "1517"]),
-    ("Mona Lisa tablosunu kim yapmıştır?", "Leonardo da Vinci", ["Michelangelo", "Van Gogh", "Picasso"]),
-    ("Türkiye'nin en yüksek dağı hangisidir?", "Ağrı Dağı", ["Erciyes", "Uludağ", "Kaçkar"]),
-    ("Işık saniyede yaklaşık kaç km yol alır?", "300.000", ["30.000", "3.000", "3.000.000"]),
-    ("Yetişkin bir insanda kaç kemik vardır?", "206", ["106", "306", "256"]),
-    ("Kızıl Gezegen olarak bilinen gezegen hangisidir?", "Mars", ["Venüs", "Merkür", "Uranüs"]),
-    ("Cumhuriyet hangi yıl ilan edildi?", "1923", ["1919", "1938", "1920"]),
-    ("Futbolda sahada bir takımın kaç oyuncusu bulunur?", "11", ["9", "10", "12"]),
-    ("Halkalarıyla ünlü gezegen hangisidir?", "Satürn", ["Mars", "Venüs", "Merkür"]),
-    ("Dünyanın en büyük sıcak çölü hangisidir?", "Sahra", ["Gobi", "Kalahari", "Atacama"]),
-    ("Bitkiler fotosentezde hangi gazı alır?", "Karbondioksit", ["Oksijen", "Azot", "Hidrojen"]),
-    ("Türkiye'nin en kalabalık şehri hangisidir?", "İstanbul", ["Ankara", "İzmir", "Bursa"]),
-    ("1 kilometre kaç metredir?", "1000", ["100", "10.000", "500"]),
-    ("Aşağıdakilerden hangisi bir memelidir?", "Yunus", ["Köpekbalığı", "Kurbağa", "Penguen"]),
-    ("Ay'a ilk ayak basan insan kimdir?", "Neil Armstrong", ["Buzz Aldrin", "Yuri Gagarin", "Alan Shepard"]),
-    ("Ses hangi ortamda yayılamaz?", "Boşluk (vakum)", ["Su", "Hava", "Demir"]),
-    ("Dünyanın en yüksek dağı hangisidir?", "Everest", ["K2", "Kangchenjunga", "Lhotse"]),
-    ("Bir üçgenin iç açıları toplamı kaç derecedir?", "180", ["90", "270", "360"]),
-    ("Güneş ışığıyla vücutta üretilen vitamin hangisidir?", "D vitamini", ["C vitamini", "A vitamini", "B12"]),
-    ("En küçük asal sayı hangisidir?", "2", ["1", "3", "0"]),
-    ("HTML'in açılımı nedir?", "HyperText Markup Language", ["High Text Machine Language", "Hyper Tool Multi Language", "Home Text Markup Level"]),
-    ("Binary (ikili) sistemde 1010 sayısı onluk tabanda kaçtır?", "10", ["8", "12", "5"]),
-    ("Dünyanın doğal uydusu hangisidir?", "Ay", ["Güneş", "Mars", "Titan"]),
-    ("Bir yılda kaç gün vardır (artık yıl olmayan)?", "365", ["360", "364", "366"]),
-    ("Hangi renk ana renklerden (kırmızı, sarı, mavi) biri değildir?", "Yeşil", ["Kırmızı", "Sarı", "Mavi"]),
-]
-
-
-def bugunun_sorusu():
-    gun = datetime.datetime.now(TR).date().toordinal()
-    soru, dogru, yanlis = SORULAR[gun % len(SORULAR)]
-    secenek = [dogru] + list(yanlis)
-    random.Random(f"{gun}").shuffle(secenek)
-    return soru, secenek, secenek.index(dogru)
-
-
-class SoruView(discord.ui.View):
-    def __init__(self, secenek, dogru):
-        super().__init__(timeout=3600)
-        self.dogru = dogru
-        for i, s in enumerate(secenek):
-            b = discord.ui.Button(label=s[:80], style=discord.ButtonStyle.primary, row=i // 2)
-            b.callback = self.cevap_fn(i)
-            self.add_item(b)
-
-    def cevap_fn(self, i):
-        async def cb(interaction):
-            uid = str(interaction.user.id)
-            if veri["gs"].get(uid) == bugun():
-                return await interaction.response.send_message("Bugün zaten cevapladın, yarın yeni soru!", ephemeral=True)
-            veri["gs"][uid] = bugun()
-            isaretle()
-            if i == self.dogru:
-                n = int(SORU_ODUL * carpan() * prem(interaction.user.id))
-                ver(interaction.user.id, n)
-                return await interaction.response.send_message(f"✅ **Doğru!** +**{para(n)} 🪙**", ephemeral=True)
-            await interaction.response.send_message("❌ Yanlış cevap. Yarın tekrar dene!", ephemeral=True)
-        return cb
 
 
 # ======================================================================= BOSS
@@ -31068,15 +30999,6 @@ class V48Cog(commands.Cog):
         isaretle()
         await ctx.send(f"🧭 **{KESIF[saat][1]}** sürecek sefere çıktın! Dönüş: <t:{int(simdi + saat * 3600)}:R>. Dönünce `td!kesif` yaz.")
 
-    # ---- günün sorusu
-    @commands.command(name="gununsorusu", aliases=["gününsorusu", "gsoru"])
-    async def gununsorusu(self, ctx):
-        """❓ Günün sorusu: doğru bilene altın (günde bir hak)"""
-        soru, secenek, dogru = bugunun_sorusu()
-        e = discord.Embed(title="❓ Günün sorusu", description=f"**{soru}**", color=0x3498DB)
-        e.set_footer(text=f"Doğru cevap: +{SORU_ODUL} 🪙 • Günde bir hak • Yarın yeni soru")
-        await ctx.send(embed=e, view=SoruView(secenek, dogru))
-
     # ---- lig
     @commands.command(name="lig", aliases=["haftaliklig"])
     async def lig(self, ctx):
@@ -31147,7 +31069,7 @@ async def kur(bot, g):
     if ek is not None:
         ek["🏆 Boss, Lig, Başarım (v5.0)"] = [
             "`boss` (sahip) boss çıkar, otomatik de çıkar  •  `kesif <1|4|8>` Süreli sefer, dönünce `kesif` ile ganimet",
-            "`gununsorusu` Günde bir soru, doğru bilene altın  •  `lig` Haftalık puan yarışı, pazartesi ilk 10'a ödül",
+            "`lig` Haftalık puan yarışı, pazartesi ilk 10'a ödül",
             "`basarilar` 50 yeni başarım ve ödülleri  •  `referans @kişi` Seni kim getirdi? İkiniz de ödül alır",
         ]
 '''
