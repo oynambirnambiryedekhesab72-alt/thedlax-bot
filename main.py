@@ -22259,6 +22259,12 @@ def duyuru_kanali(g):
     d = veri["duyuru"].get(str(g.id), {})
     if d.get("aktif") is False:
         return None
+    try:                                         # kanal ayarı gerekmez: sohbet kanalı otomatik seçilir
+        k = __import__("sys").modules["v41"].kanal_sec(g)
+        if k is not None:
+            return k
+    except Exception:
+        pass
     k = g.get_channel(d.get("kanal") or 0)
     if k is None:
         adaylar = [c for c in g.text_channels if "duyuru" in c.name.lower() and "log" not in c.name.lower()]
@@ -22304,16 +22310,7 @@ async def kapanis(bot):
         return
     bot._v28_kapaniyor = True
     nefes_yaz(True)
-    e = emb28("🔴 Bot kapanıyor",
-              "Bot bakım ya da yeniden başlatma için kapanıyor, kısa süre içinde döneceğiz. "
-              "Bu sırada komutlar çalışmaz.", 0xED4245)
-    try:
-        await asyncio.wait_for(
-            asyncio.gather(*(duyuru_at(g, e) for g in list(bot.guilds)), return_exceptions=True),
-            timeout=KAPANIS_SURE)
-    except Exception as ex:
-        print(f"v28 kapanış duyurusu: {ex!r}")
-    await bot.close()
+    await bot.close()                            # "Bot kapanıyor" duyurusu kaldırıldı (istek üzerine)
 
 
 def sinyal_bagla(bot):
@@ -22484,10 +22481,7 @@ class V28Cog(commands.Cog):
         if getattr(self.bot, "_v28_acildi", False):
             return
         self.bot._v28_acildi = True
-        e = acilis_embed(G.get("onceki", (None, False)))
-        for g in list(self.bot.guilds):
-            await duyuru_at(g, e)
-            await asyncio.sleep(0.3)
+        return                                   # "Bot geri döndü" duyurusu kaldırıldı (istek üzerine)
 
     # ---- depolama
     @commands.hybrid_command(name="depolama", usage="[temizle | limit <MB>]")
@@ -31826,7 +31820,7 @@ from discord.ext import commands
 DOSYA = "veri_v51.json"
 TR = datetime.timezone(datetime.timedelta(hours=3))
 DURUM = {"kirli": False}
-veri = {"bagis": {"pot": 0, "hedef": 500_000, "tur": 0}, "mezat": {"sayac": 0, "liste": {}}, "g": {}, "yu": {}, "akademi": {}, "tanitim": []}
+veri = {"bagis": {"pot": 0, "hedef": 500_000, "tur": 0}, "mezat": {"sayac": 0, "liste": {}}, "g": {}, "yu": {}, "akademi": {}, "tanitim": [], "duyuru": []}
 
 BAGIS_HEDEF, MEZAT_DK, MEZAT_VERGI = 500_000, 15, 0.05
 YT_MAX, YT_SAN = 50_000, 0.48
@@ -32055,11 +32049,69 @@ async def mezat_bitir(bot, mid):
 
 
 # ======================================================================= döngü
+def sezon_embed(kalan):
+    return discord.Embed(title=f"⏳ Sezonun bitmesine {kalan} gün kaldı!", color=0xE67E22,
+                         description="Hızlanın! 1'inde sezon bitiyor: seviye ve altınlar sıfırlanacak, **herkese sezon ödülü** verilecek.\n"
+                                     "Altınını harcamak ya da sıralamada yükselmek için son günler: `td!gorevler` • `td!dukkan` • `td!gsezon`")
+
+
+def kampanya_embed(son_gun):
+    if son_gun:
+        return discord.Embed(title="🏷️ Yılbaşı kampanyasında SON GÜN!", color=0xE74C3C,
+                             description="Bu gece 00:00'da bitiyor: dükkan, PREMIUM, rol marketi ve alet geliştirme **%50 indirimli**.\n`td!dukkan` • `td!premium`")
+    return discord.Embed(title="🏷️ Yılbaşı kampanyası başladı: HER ŞEY %50 İNDİRİMLİ!", color=0xF1C40F,
+                         description="1 Ocak'a kadar dükkan, **PREMIUM**, rol marketi ve alet geliştirme yarı fiyatına!\n`td!dukkan` • `td!premium` • `td!kampanya`")
+
+
+async def herkese_duyur(bot, embed):
+    """Her sunucunun sohbet kanalına otomatik gönderir (kanal ayarı yok). Gönderilen sayısı döner."""
+    n = 0
+    try:
+        kara = m("v29").veri.get("kara_sunucu", {})
+    except Exception:
+        kara = {}
+    for g in list(bot.guilds):
+        if str(g.id) in kara:
+            continue
+        try:
+            ch = m("v41").kanal_sec(g)
+            if ch is not None:
+                await ch.send(embed=embed)
+                n += 1
+        except Exception:
+            pass
+        await asyncio.sleep(1)
+    return n
+
+
+async def duyuru_kontrol(bot):
+    z = datetime.datetime.now(TR)
+    if z.hour < 12:
+        return
+    gun_say = (datetime.date(z.year + (z.month == 12), z.month % 12 + 1, 1) - datetime.date(z.year, z.month, 1)).days
+    isler = []
+    if KAMP_BAS.date() == z.date():
+        isler.append((f"kamp-bas-{z.date()}", kampanya_embed(False)))
+    if (KAMP_BIT - datetime.timedelta(days=1)).date() == z.date():
+        isler.append((f"kamp-son-{z.date()}", kampanya_embed(True)))
+    if z.day == gun_say - 4:
+        isler.append((f"sezon-{z.year}-{z.month}", sezon_embed(5)))
+    for anahtar, e in isler:
+        if anahtar not in veri["duyuru"]:
+            veri["duyuru"].append(anahtar)
+            isaretle()
+            kaydet()
+            n = await herkese_duyur(bot, e)
+            print(f"v51 duyuru {anahtar}: {n} sunucu")
+
+
 async def dongu(bot):
     await bot.wait_until_ready()
     sayac = 0
     while True:
         try:
+            if sayac % 10 == 0:
+                await duyuru_kontrol(bot)
             simdi = time.time()
             for mid, z in list(veri["mezat"]["liste"].items()):
                 if z["bitis"] <= simdi:
@@ -32196,6 +32248,13 @@ class V51Cog(commands.Cog):
             return await ctx.send("Bugün indirim yok.")
         emoji, ad, _, fiyat, _, _ = m("v45").URUNLER[no]
         await ctx.send(f"🏷️ **Günün ürünü:** {emoji} **{ad}** (#{no}) ~~{para(fiyat)}~~ → **{para(indirim(no, fiyat))} 🪙**\n`td!dukkan` ile satın al.")
+
+    @commands.command(name="duyurutest", usage="sezon|kampanya|son")
+    @commands.is_owner()
+    async def duyurutest(self, ctx, tur: str = "sezon"):
+        """📣 (Bot sahibi) Otomatik duyuru metnini sadece bu kanalda önizle"""
+        e = {"sezon": sezon_embed(5), "kampanya": kampanya_embed(False), "son": kampanya_embed(True)}.get(tur.lower())
+        await ctx.send(embed=e or sezon_embed(5))
 
     # ---------------- yılbaşı kampanyası + tanıtım
     @commands.command(name="kampanya", aliases=["yilbasiindirimi"])
