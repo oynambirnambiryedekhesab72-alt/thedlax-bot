@@ -6974,7 +6974,7 @@ class V18(commands.Cog):
         if not 1 <= numara <= len(liste):
             return await ctx.send("❌ Geçersiz numara. Numaralara `market` ile bak.")
         rol, fiyat = liste[numara - 1]
-        fiyat = vip_indirim(ctx.guild.id, ctx.author.id, fiyat)
+        fiyat = getattr(__import__("sys").modules.get("v51"), "kampanya", lambda f: f)(vip_indirim(ctx.guild.id, ctx.author.id, fiyat))
         if rol in ctx.author.roles:
             return await ctx.send("❌ Bu role zaten sahipsin.")
         if rol.managed or rol >= ctx.guild.me.top_role or not ctx.guild.me.guild_permissions.manage_roles:
@@ -10823,7 +10823,7 @@ class V22(commands.Cog):
         lvl = e[a]
         if lvl >= GELISTIR_MAX:
             return await ctx.send(f"🌟 {a.capitalize()} zaten son seviyede ({GELISTIR_MAX}).")
-        bedel = 400 * lvl * lvl
+        bedel = getattr(__import__("sys").modules.get("v51"), "kampanya", lambda f: f)(400 * lvl * lvl)
         import kopru
         if kopru.KOPRU:   # köprü açıksa iki ödeme seçeneği sun
             return await ctx.send(embed=discord.Embed(title=f"🔧 {a.capitalize()} geliştirme", color=0xE67E22,
@@ -15985,7 +15985,7 @@ class SatinOnay(KilitliView):
         try:
             import kopru
             if kopru.KOPRU:   # köprü açıksa ikinci ödeme seçeneği
-                fiyat = kopru.KOPRU.diger_fiyat(m20().KADEMELER[kademe]["fiyat"] * ay)
+                fiyat = kopru.KOPRU.diger_fiyat(getattr(__import__("sys").modules.get("v51"), "kampanya", lambda f: f)(m20().KADEMELER[kademe]["fiyat"] * ay))
                 xb = discord.ui.Button(label=f"X Coin ile Al • {para(fiyat)}", emoji="🔁", style=discord.ButtonStyle.primary)
                 xb.callback = self.x_ile
                 self.add_item(xb)
@@ -16034,7 +16034,7 @@ class KademeSec(KilitliView):
             b = m20().KADEMELER[k]
             bakiye = cuzdan_para(interaction.user.id)
             e = discord.Embed(title=f"{b['emoji']} PREMIUM {b['ad']}", color=0xF1C40F,
-                              description=f"1 ay • **{para(b['fiyat'])} 🪙**\nCüzdanın: **{para(bakiye)} 🪙** " + ("✅" if bakiye >= b["fiyat"] else "❌ yetersiz"))
+                              description=f"1 ay • **{para(getattr(__import__("sys").modules.get("v51"), "kampanya", lambda f: f)(b['fiyat']))} 🪙**\nCüzdanın: **{para(bakiye)} 🪙** " + ("✅" if bakiye >= getattr(__import__("sys").modules.get("v51"), "kampanya", lambda f: f)(b["fiyat"]) else "❌ yetersiz"))
             v = SatinOnay(self.cog, self.uye, 1, k)
             await interaction.response.edit_message(embed=e, view=v)
             v.mesaj = interaction.message
@@ -16201,9 +16201,9 @@ class V36(commands.Cog):
                 return False, "ℹ️ Zaten süresiz PREMIUM üyeliğin var."
             if aktif and eski_k > kademe:
                 return False, f"❌ Zaten daha yüksek kademen var ({m.kademe_ad(eski_k)}). Süresi bitince ya da daha yüksek kademe alarak devam edebilirsin."
-            bedel, kredi = b["fiyat"] * ay, 0
+            bedel, kredi = getattr(__import__("sys").modules.get("v51"), "kampanya", lambda f: f)(b["fiyat"] * ay), 0
             if aktif and eski_k < kademe and mevcut:       # yükseltme: eski kademenin kalan günlerinin parası düşülür
-                kredi = int((mevcut - simdi) / PREMIUM_AY_SURE * m.KADEMELER[eski_k]["fiyat"])
+                kredi = int((mevcut - simdi) / PREMIUM_AY_SURE * getattr(__import__("sys").modules.get("v51"), "kampanya", lambda f: f)(m.KADEMELER[eski_k]["fiyat"]))
                 bedel = max(0, bedel - kredi)
             if not (odeme == "xcoin" and bedel > 0) and e["bakiye"] < bedel:
                 return False, (f"❌ Yeterli altının yok. Gerekli: **{para(bedel)} 🪙**, cüzdanın: **{para(e['bakiye'])} 🪙**.\n"
@@ -16326,9 +16326,9 @@ class V36(commands.Cog):
             return await ctx.send("❌ Süre 1 ile 12 ay arasında olmalı.")
         k = eslesme[kademe.lower()]
         b = m.KADEMELER[k]
-        bedel = b["fiyat"] * ay
+        bedel = getattr(__import__("sys").modules.get("v51"), "kampanya", lambda f: f)(b["fiyat"] * ay)
         e = discord.Embed(title=f"{b['emoji']} PREMIUM {b['ad']}", color=0xF1C40F,
-                          description=f"**{ay} ay** • Fiyat: **{para(bedel)} 🪙** (ayı {para(b['fiyat'])} 🪙, her yerde aynı)\n"
+                          description=f"**{ay} ay** • Fiyat: **{para(bedel)} 🪙** (ayı {para(getattr(__import__("sys").modules.get("v51"), "kampanya", lambda f: f)(b['fiyat']))} 🪙, her yerde aynı)\n"
                                       f"Cüzdanın: **{para(bakiye)} 🪙** " + ("✅" if bakiye >= bedel else "❌ yetersiz"))
         v = SatinOnay(self, ctx.author, ay, k)
         v.mesaj = await ctx.send(embed=e, view=v)
@@ -28957,7 +28957,7 @@ def dukkan_embed(uid, kat=None):
                                       + "\n".join(f"{ad} — {sum(1 for u in URUNLER.values() if u[2] == t)} ürün" for ad, t in KATEGORILER.values()))
     else:
         ad, tur = KATEGORILER[kat]
-        satir = [f"`{no}` {u[0]} **{u[1]}** — **{para(u[3])} 🪙**\n　_{u[4]}_" for no, u in URUNLER.items() if u[2] == tur]
+        satir = [f"`{no}` {u[0]} **{u[1]}** — " + (f"~~{para(u[3])}~~ **{para(sys.modules['v51'].indirim(no, u[3]))} 🪙**" if sys.modules['v51'].indirim(no, u[3]) != u[3] else f"**{para(u[3])} 🪙**") + f"\n　_{u[4]}_" for no, u in URUNLER.items() if u[2] == tur]
         e = discord.Embed(title=f"🛒 {ad}", description="\n".join(satir), color=0xF1C40F)
     e.set_footer(text=f"Satın al: td!dukkanal <numara> • Bakiyen: {para(bakiye)} 🪙 • Altın kazan: td!gorevler")
     return e
@@ -31826,7 +31826,7 @@ from discord.ext import commands
 DOSYA = "veri_v51.json"
 TR = datetime.timezone(datetime.timedelta(hours=3))
 DURUM = {"kirli": False}
-veri = {"bagis": {"pot": 0, "hedef": 500_000, "tur": 0}, "mezat": {"sayac": 0, "liste": {}}, "g": {}, "yu": {}, "akademi": {}}
+veri = {"bagis": {"pot": 0, "hedef": 500_000, "tur": 0}, "mezat": {"sayac": 0, "liste": {}}, "g": {}, "yu": {}, "akademi": {}, "tanitim": []}
 
 BAGIS_HEDEF, MEZAT_DK, MEZAT_VERGI = 500_000, 15, 0.05
 YT_MAX, YT_SAN = 50_000, 0.48
@@ -31942,14 +31942,28 @@ def gunun_urunu():
     return random.Random(bugun()).choice(nolar)
 
 
+KAMP_BAS = datetime.datetime(2026, 12, 20, 0, 0, tzinfo=TR)
+KAMP_BIT = datetime.datetime(2027, 1, 1, 0, 0, tzinfo=TR)
+
+
+def kampanya_aktif():
+    return KAMP_BAS <= datetime.datetime.now(TR) < KAMP_BIT
+
+
+def kampanya(fiyat):
+    """20 Aralık – 1 Ocak: dükkan, premium, market, geliştirme her şey %50 indirimli."""
+    return max(1, int(fiyat * 0.5)) if kampanya_aktif() else fiyat
+
+
 def indirim(no, fiyat):
-    """v45.satin_al çağırır: günün ürünü %30 indirimli."""
+    """v45.satin_al çağırır: günün ürünü %30, yılbaşı kampanyasında her ürün %50 (iyi olan geçerli)."""
     try:
+        yeni = fiyat
         if no == gunun_urunu():
-            return max(1, int(fiyat * (1 - IND_ORAN)))
+            yeni = max(1, int(fiyat * (1 - IND_ORAN)))
+        return min(yeni, kampanya(fiyat))
     except Exception:
-        pass
-    return fiyat
+        return fiyat
 
 
 # ======================================================================= güven puanı
@@ -32182,6 +32196,43 @@ class V51Cog(commands.Cog):
             return await ctx.send("Bugün indirim yok.")
         emoji, ad, _, fiyat, _, _ = m("v45").URUNLER[no]
         await ctx.send(f"🏷️ **Günün ürünü:** {emoji} **{ad}** (#{no}) ~~{para(fiyat)}~~ → **{para(indirim(no, fiyat))} 🪙**\n`td!dukkan` ile satın al.")
+
+    # ---------------- yılbaşı kampanyası + tanıtım
+    @commands.command(name="kampanya", aliases=["yilbasiindirimi"])
+    async def kampanya_cmd(self, ctx):
+        """🏷️ Yılbaşı kampanyası: 20 Aralık – 1 Ocak her şey %50 indirimli"""
+        if kampanya_aktif():
+            return await ctx.send(f"🏷️ **Yılbaşı kampanyası AKTİF!** Dükkan, PREMIUM, rol marketi ve alet geliştirme **%50 indirimli** • Bitiş: <t:{int(KAMP_BIT.timestamp())}:R>\n`td!dukkan` • `td!premium`")
+        if datetime.datetime.now(TR) < KAMP_BAS:
+            return await ctx.send(f"🏷️ Yılbaşı kampanyası <t:{int(KAMP_BAS.timestamp())}:R> başlıyor: dükkan, PREMIUM, market ve geliştirme **%50 indirimli**!")
+        await ctx.send("🏷️ Yılbaşı kampanyası sona erdi.")
+
+    @commands.Cog.listener()
+    async def on_guild_join(self, guild):
+        await asyncio.sleep(5)
+        if guild not in self.bot.guilds or str(guild.id) in veri["tanitim"]:
+            return
+        veri["tanitim"].append(str(guild.id))
+        isaretle()
+        adaylar = [guild.system_channel] + list(guild.text_channels)
+        e = discord.Embed(title="👋 Merhaba, ben THEDLAX-BOT!", color=0xF1C40F,
+                          description="Türkçe, çok amaçlı bir Discord botuyum. Beni eklediğin için teşekkürler! 🎉\n\n"
+                                      "🤖 **Yapay zeka** sohbeti ve görsel üretimi  •  🪙 Tüm sunucularda ortak **altın/ekonomi**, dükkan, günlük görevler\n"
+                                      "🎮 Mini oyunlar, boss, loto, çiftlik, borsa  •  🏆 Seviye, sezon ve haftalık lig\n"
+                                      "🛡️ Kayıt, log, koruma ve **sunucu yönetimi** araçları  •  🎵 Müzik ve daha fazlası\n\n"
+                                      "**Başlamak için:**\n`td!yardim` komut listesi • `td!gorevler` günlük görevler • `td!premium` PREMIUM\n"
+                                      "Yöneticiler: `td!yonetim` sunucu paneli • `td!kayitkur` kayıt sistemi")
+        e.set_footer(text="Prefix: td! • Yardım için td!yardim")
+        for ch in adaylar:
+            if ch is None:
+                continue
+            p = ch.permissions_for(guild.me)
+            if p.send_messages and p.embed_links:
+                try:
+                    await ch.send(embed=e)
+                    return
+                except discord.HTTPException:
+                    continue
 
     # ---------------- bağış
     @commands.command(name="bagis", aliases=["bağış"], usage="[miktar]")
