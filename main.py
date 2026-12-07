@@ -10311,12 +10311,115 @@ MADENLER = [
 ]
 ESYA = {ad: (emoji, deger) for ad, emoji, deger, _ in BALIKLAR + MADENLER}
 
+class MeslekSayfa(discord.ui.View):
+    """◀ ▶ ile gezilen meslek listesi (sadece komutu yazan kişi basabilir)."""
+
+    def __init__(self, uid, liste, mevcut, sev, boy, sayfa):
+        super().__init__(timeout=120)
+        self.uid, self.liste, self.mevcut, self.sev, self.boy, self.sayfa = uid, liste, mevcut, sev, boy, sayfa
+        self.toplam = (len(liste) + boy - 1) // boy
+
+    def embed(self):
+        parca = self.liste[self.sayfa * self.boy:(self.sayfa + 1) * self.boy]
+        satir = []
+        for ad, (gerek, mn, mx, emoji) in parca:
+            kilit = "✅" if self.sev >= gerek else f"🔒 Sv.{gerek}"
+            su = " ⬅️ **mesleğin**" if self.mevcut == ad else ""
+            satir.append(f"{emoji} **{ad}** — {para(mn)}-{para(mx)} 🪙/saat {kilit}{su}")
+        e = discord.Embed(title=f"💼 Meslekler ({len(self.liste)})", description="\n".join(satir), color=0xFFCC00)
+        e.set_footer(text=f"Sayfa {self.sayfa + 1}/{self.toplam} • Seviyen: {self.sev} • Seç: td!meslekal <ad> • Çalış: td!mesai")
+        return e
+
+    async def interaction_check(self, interaction):
+        if interaction.user.id != self.uid:
+            await interaction.response.send_message("❌ Bu liste sana ait, `td!meslek` yaz.", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(label="◀", style=discord.ButtonStyle.secondary)
+    async def geri(self, interaction, button):
+        self.sayfa = (self.sayfa - 1) % self.toplam
+        await interaction.response.edit_message(embed=self.embed(), view=self)
+
+    @discord.ui.button(label="▶", style=discord.ButtonStyle.secondary)
+    async def ileri(self, interaction, button):
+        self.sayfa = (self.sayfa + 1) % self.toplam
+        await interaction.response.edit_message(embed=self.embed(), view=self)
+
+
 # ad: (gereken seviye, en az maaş, en çok maaş, emoji)
 MESLEKLER = {
     "Çırak": (0, 150, 250, "🛠️"), "Kasiyer": (2, 250, 400, "🛒"), "Şoför": (4, 350, 550, "🚕"),
     "Garson": (6, 450, 700, "🍽️"), "Yazılımcı": (8, 650, 950, "💻"), "Doktor": (12, 950, 1400, "🩺"),
     "Pilot": (16, 1300, 2000, "✈️"), "Patron": (22, 2000, 3200, "👔"),
+    # --- v5.0: 64 yeni meslek (seviye arttıkça maaş artar) ---
+    "Simitçi": (1, 210, 320, "🥯"),
+    "Gazeteci Çocuk": (1, 210, 320, "📰"),
+    "Bulaşıkçı": (2, 270, 410, "🧽"),
+    "Kurye": (3, 330, 510, "🛵"),
+    "Temizlikçi": (3, 330, 510, "🧹"),
+    "Bahçıvan": (4, 390, 600, "🌱"),
+    "Berber": (5, 460, 710, "💈"),
+    "Tezgahtar": (5, 460, 710, "🏪"),
+    "Aşçı": (6, 520, 800, "🍳"),
+    "Çiftçi": (7, 590, 910, "🚜"),
+    "Fırıncı": (7, 590, 910, "🥖"),
+    "Elektrikçi": (8, 660, 1020, "🔌"),
+    "Tesisatçı": (9, 730, 1130, "🔧"),
+    "Marangoz": (9, 730, 1130, "🪚"),
+    "Mekanik": (10, 800, 1240, "🔩"),
+    "Fotoğrafçı": (10, 800, 1240, "📷"),
+    "Bilgisayar Teknisyeni": (11, 870, 1340, "🖥️"),
+    "Muhasebeci": (12, 940, 1450, "🧾"),
+    "Hemşire": (13, 1020, 1580, "💉"),
+    "Öğretmen": (14, 1090, 1680, "📚"),
+    "Polis": (15, 1170, 1810, "👮"),
+    "İtfaiyeci": (15, 1170, 1810, "🚒"),
+    "Eczacı": (16, 1250, 1930, "💊"),
+    "Gazeteci": (17, 1320, 2040, "🎙️"),
+    "Grafik Tasarımcı": (18, 1400, 2170, "🎨"),
+    "Mimar": (19, 1480, 2290, "📐"),
+    "Diş Hekimi": (20, 1570, 2430, "🦷"),
+    "Avukat": (21, 1650, 2550, "⚖️"),
+    "Savcı": (23, 1820, 2820, "🏛️"),
+    "Veteriner": (24, 1900, 2940, "🐾"),
+    "Kaptan": (25, 1990, 3080, "⚓"),
+    "Müzisyen": (26, 2080, 3220, "🎸"),
+    "Oyuncu": (27, 2170, 3360, "🎭"),
+    "Yönetmen": (28, 2260, 3500, "🎬"),
+    "Mühendis": (29, 2350, 3640, "⚙️"),
+    "Oyun Geliştirici": (30, 2440, 3780, "🎮"),
+    "Siber Güvenlik Uzmanı": (32, 2630, 4070, "🛡️"),
+    "Veri Bilimcisi": (34, 2820, 4370, "📊"),
+    "Cerrah": (35, 2920, 4520, "🔪"),
+    "Astronomi Uzmanı": (36, 3020, 4680, "🔭"),
+    "Dedektif": (37, 3120, 4830, "🕵️"),
+    "Gemi Kaptanı": (38, 3220, 4990, "🚢"),
+    "Mimar Sinan Çırağı": (39, 3320, 5140, "🕌"),
+    "Girişimci": (40, 3430, 5310, "🚀"),
+    "Bankacı": (42, 3640, 5640, "🏦"),
+    "Borsacı": (44, 3850, 5960, "📈"),
+    "Kimyager": (45, 3960, 6130, "⚗️"),
+    "Fizikçi": (46, 4070, 6300, "🧲"),
+    "Genetik Uzmanı": (48, 4290, 6640, "🧬"),
+    "Yapay Zeka Mühendisi": (50, 4520, 7000, "🤖"),
+    "Uzay Mühendisi": (52, 4750, 7360, "🛰️"),
+    "Hakim": (54, 4990, 7730, "🔨"),
+    "Profesör": (56, 5230, 8100, "🎓"),
+    "Diplomat": (58, 5480, 8490, "🤝"),
+    "Milletvekili": (60, 5730, 8880, "🗳️"),
+    "Bakan": (63, 6110, 9470, "📜"),
+    "Astronot": (66, 6500, 10070, "👨‍🚀"),
+    "Nobel Adayı": (70, 7040, 10910, "🏅"),
+    "Banka Sahibi": (74, 7600, 11780, "💰"),
+    "Holding Başkanı": (78, 8170, 12660, "🏢"),
+    "Teknoloji Devi CEO'su": (82, 8760, 13570, "💻"),
+    "Uzay Kolonisi Valisi": (86, 9370, 14520, "🪐"),
+    "Zaman Yolcusu": (90, 10000, 15500, "⏳"),
+    "Galaksi Konsülü": (95, 10810, 16750, "🌌"),
+    "Efsane Patron": (100, 11650, 18050, "👑"),
 }
+MESLEKLER = dict(sorted(MESLEKLER.items(), key=lambda x: (x[1][0], x[1][1])))
 
 
 def nadirlik(deger):
@@ -10876,20 +10979,17 @@ class V22(commands.Cog):
     # ------------------------------------------------------------------
     # 💼 Meslek
     # ------------------------------------------------------------------
-    @commands.hybrid_command(name="meslek", aliases=["meslekler"])
+    @commands.hybrid_command(name="meslek", aliases=["meslekler"], usage="[sayfa]")
     @commands.guild_only()
-    async def meslek(self, ctx):
-        """Meslek listesi"""
+    async def meslek(self, ctx, sayfa: int = 1):
+        """💼 Meslek listesi (70+ meslek, sayfalı)"""
         e = env(ctx.guild.id, ctx.author.id)
         sev = seviye_hesapla(xp_kayit(ctx.guild.id, ctx.author.id)[0])[0]
-        satirlar = []
-        for ad, (gerek, mn, mx, emoji) in MESLEKLER.items():
-            kilit = "✅" if sev >= gerek else f"🔒 (Seviye {gerek})"
-            su = " ⬅️ **mesleğin**" if e["meslek"] == ad else ""
-            satirlar.append(f"{emoji} **{ad}** — {para(mn)}-{para(mx)} 🪙/saat {kilit}{su}")
-        embed = discord.Embed(title="💼 Meslekler", description="\n".join(satirlar), color=discord.Color.blurple())
-        embed.set_footer(text=f"Seviyen: {sev} • Seç: td!meslekal <ad> • Çalış: td!mesai")
-        await ctx.send(embed=embed)
+        liste = list(MESLEKLER.items())
+        boy = 12
+        toplam = (len(liste) + boy - 1) // boy
+        view = MeslekSayfa(ctx.author.id, liste, e["meslek"], sev, boy, max(1, min(sayfa, toplam)) - 1)
+        await ctx.send(embed=view.embed(), view=view)
 
     @commands.hybrid_command(name="meslekal", usage="<meslek adı>")
     @commands.guild_only()
