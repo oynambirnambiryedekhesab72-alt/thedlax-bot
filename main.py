@@ -1050,23 +1050,30 @@ def _gizle(metin):
 
 
 def surum_embed(guncelleme=False, eski=None):
-    """td!surum ve otomatik güncelleme duyurusu için sürüm kartı."""
+    """td!surum ve otomatik güncelleme duyurusu için sürüm kartı (sarı-siyah tema)."""
     ilk = DEGISIKLIKLER.split("\n")[0]
     govde = ilk.split(":", 1)[1].strip() if ":" in ilk else ilk
     if " • " in govde:
         maddeler = [m.strip(" •") for m in govde.split(" • ") if m.strip(" •")]
-        metin = "\n".join(f"• {m}" for m in maddeler)
+        metin = "\n".join(f"▸ {m}" for m in maddeler)
     else:
         metin = govde
-    e = discord.Embed(title=(f"✅ Güncellendim! → THEDLAX v{SURUM}" if guncelleme else f"🤖 THEDLAX v{SURUM}"),
-                      description=metin[:4000], color=discord.Color.green())
-    e.add_field(name="🏷️ Sürüm", value=f"`v{SURUM}`" + (f" (önceki: `v{eski}`)" if eski and eski != SURUM else ""), inline=True)
-    e.add_field(name="🌐 Sunucu", value=str(len(bot.guilds)), inline=True)
+    e = discord.Embed(title=(f"✅ Güncellendim!  ·  THEDLAX v{SURUM}" if guncelleme else f"⚡ THEDLAX v{SURUM}"),
+                      description=("**✨ Yenilikler**\n" + metin)[:4000], color=0xFFCC00)
+    try:
+        if bot.user is not None:
+            e.set_thumbnail(url=bot.user.display_avatar.url)
+    except Exception:
+        pass
+    e.add_field(name="🏷️ Sürüm", value=f"`v{SURUM}`" + (f"\n_önceki: `v{eski}`_" if eski and eski != SURUM else ""), inline=True)
+    e.add_field(name="🌐 Sunucu", value=f"**{len(bot.guilds)}**", inline=True)
     sa, dk = divmod(int(time.time() - BASLANGIC_ZAMANI) // 60, 60)
     e.add_field(name="⏱️ Çalışma", value=f"{sa} sa {dk} dk", inline=True)
     yuklu = sum(1 for v in MODUL_DURUM.values() if str(v).startswith("✅"))
     e.add_field(name="🧩 Modül", value=f"{yuklu}/{len(MODUL_DURUM)}", inline=True)
-    e.set_footer(text="Tüm komutlar için: td!yardim")
+    e.add_field(name="📡 Ping", value=f"{round(bot.latency * 1000)} ms", inline=True)
+    e.add_field(name="⌨️ Komut", value=f"{len(bot.commands)}", inline=True)
+    e.set_footer(text="Tüm komutlar için: td!yardim  •  THEDLAX-BOT")
     return e
 
 
@@ -1450,7 +1457,7 @@ def yardim_sayfalari():
 
 
 # ---- Yardım menüsü: yeşil-siyah çerçeve, hareketli banner, animasyonlu tuşlar ----
-YARDIM_MAVI = 0x12B02A      # (eski ad) artık yeşil-siyah tema rengi
+YARDIM_MAVI = 0xFFCC00      # (eski ad) artık sarı-siyah tema rengi (yarı siyah tema)
 YARDIM_YUKLEME = ["▱▱▱▱▱▱▱▱▱▱ **%0**", "▰▰▰▱▱▱▱▱▱▱ **%30**", "▰▰▰▰▰▰▱▱▱▱ **%60**",
                   "▰▰▰▰▰▰▰▰▱▱ **%85**", "▰▰▰▰▰▰▰▰▰▰ **%100**"]
 try:
@@ -1475,47 +1482,71 @@ def _yazi_tipi(boyut, kalin=True):
 
 
 def yardim_banner_olustur(ad="THEDLAX BOT", alt="Yardım Merkezi"):
-    """Yeşil-siyah çerçeveli, sürekli aşağı yukarı süzülen GIF banner (sonsuz döngü). Ayrı thread'de çalışır."""
+    """Yarı siyah + sarı tema: siyah zemin, altın harfler üzerinden geçen parlama (shine) ve yanıp sönen yıldızlar,
+    altta kayan sarı-siyah şerit. Yazılar sabit durur (süzülme yok). Sonsuz döngü GIF; ayrı thread'de çalışır."""
     import math
     import io as _io
-    W, H, N = 760, 190, 24
-    taban = Image.new("RGB", (W, H))
-    px = taban.load()
+    W, H, N = 760, 190, 30
+    zemin = Image.new("RGB", (W, H))
+    px = zemin.load()
     for y in range(H):
         for x in range(W):
-            t = y / H * 0.7 + x / W * 0.3
-            px[x, y] = (int(6 + 16 * t), int(8 + 112 * t), int(2 + 6 * t))
-    boyut = 56
+            t = (y / H) * 0.6 + (x / W) * 0.4
+            px[x, y] = (int(10 + 26 * t * t), int(10 + 20 * t * t), int(10 + 2 * t * t))
+    boyut = 60
     f_baslik = _yazi_tipi(boyut)
-    olcu = ImageDraw.Draw(taban)
-    while olcu.textlength(ad, font=f_baslik) > W - 90 and boyut > 22:      # uzun başlık sığsın
+    olcu = ImageDraw.Draw(zemin)
+    while olcu.textlength(ad, font=f_baslik) > W - 100 and boyut > 22:
         boyut -= 4
         f_baslik = _yazi_tipi(boyut)
     f_alt = _yazi_tipi(24, False)
-    sekiller = [(60, 50, 10, 0.0), (130, 140, 7, 1.3), (230, 40, 6, 2.4), (540, 150, 8, 0.8),
-                (620, 45, 12, 2.0), (700, 130, 7, 3.4), (330, 160, 5, 4.2), (440, 30, 5, 5.0)]
+    bx = int((W - olcu.textlength(ad, font=f_baslik)) / 2)
+    by = 36
+    # altın harf maskesi (parlama sadece harflerin üstünde görünür)
+    maske = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(maske).text((bx, by), ad, font=f_baslik, fill=255)
+    altin = Image.new("RGB", (W, H))
+    ap = altin.load()
+    for y in range(H):
+        for x in range(W):
+            k = min(1.0, max(0.0, (y - by) / (boyut * 1.1)))
+            ap[x, y] = (255, int(214 - 40 * k), int(40 - 30 * k))
+    yildizlar = [(70, 48, 0.0), (150, 150, 1.7), (255, 36, 3.1), (520, 150, 0.9), (640, 44, 2.4), (705, 128, 4.0), (360, 156, 5.2), (455, 30, 3.8)]
+    alt_x = int((W - olcu.textlength(alt, font=f_alt)) / 2)
     kareler = []
     for i in range(N):
-        faz = 2 * math.pi * i / N
-        kare = taban.convert("RGBA")
-        kat = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        d = ImageDraw.Draw(kat)
-        for x, taban_y, r, f in sekiller:                       # süzülen baloncuklar
-            y = taban_y + 16 * math.sin(faz + f)
-            d.ellipse((x - r, y - r, x + r, y + r), fill=(70, 255, 85, 110))
-        by = int((H + 30) * (0.5 + 0.5 * math.sin(faz))) - 15      # aşağı yukarı gezen parlak şerit
-        d.rectangle((0, by - 9, W, by + 9), fill=(255, 255, 255, 26))
-        kare = Image.alpha_composite(kare, kat).convert("RGB")
+        ilerleme = i / N
+        kare = zemin.copy()
+        kare.paste(altin, (0, 0), maske)
+        # parlama: harflerin üzerinden soldan sağa geçen eğik beyaz ışık
+        pk = Image.new("L", (W, H), 0)
+        pd = ImageDraw.Draw(pk)
+        cx = -120 + (W + 240) * ilerleme
+        pd.polygon([(cx - 26, 0), (cx + 4, 0), (cx - 34 + 60, H), (cx - 64 + 60, H)], fill=190)
+        from PIL import ImageChops
+        parla = ImageChops.multiply(pk, maske)
+        beyaz = Image.new("RGB", (W, H), (255, 250, 220))
+        kare.paste(beyaz, (0, 0), parla)
         c = ImageDraw.Draw(kare)
-        c.text(((W - c.textlength(ad, font=f_baslik)) / 2, 42 + 8 * math.sin(faz)), ad, font=f_baslik, fill=(255, 255, 255))
-        c.text(((W - c.textlength(alt, font=f_alt)) / 2, 118 + 5 * math.sin(faz + math.pi)), alt, font=f_alt, fill=(190, 255, 196))
-        parlak = int(60 + 40 * (0.5 + 0.5 * math.sin(faz)))
-        c.rounded_rectangle((6, 6, W - 7, H - 7), radius=26, outline=(16 + parlak // 5, min(255, 150 + parlak), 30 + parlak // 5), width=6)
+        c.text((alt_x, 118), alt, font=f_alt, fill=(235, 235, 235))
+        for sx, sy, f in yildizlar:           # yanıp sönen dört köşeli yıldızlar
+            a = 0.5 + 0.5 * math.sin(2 * math.pi * ilerleme * 2 + f)
+            r = 2 + 5 * a
+            ton = (255, int(190 + 60 * a), int(40 + 150 * a))
+            c.polygon([(sx, sy - r * 1.6), (sx + r * 0.4, sy - r * 0.4), (sx + r * 1.6, sy), (sx + r * 0.4, sy + r * 0.4),
+                       (sx, sy + r * 1.6), (sx - r * 0.4, sy + r * 0.4), (sx - r * 1.6, sy), (sx - r * 0.4, sy - r * 0.4)], fill=ton)
+        # alt şerit: kayan sarı-siyah çizgiler
+        sh = 14
+        c.rectangle((18, H - 18 - sh, W - 19, H - 18), fill=(14, 14, 14))
+        kayma = int(ilerleme * 56)
+        for sx in range(-60 + kayma, W, 28 * 2):
+            c.polygon([(sx, H - 18), (sx + 28, H - 18), (sx + 28 + sh, H - 18 - sh), (sx + sh, H - 18 - sh)], fill=(255, 204, 0))
+        c.rounded_rectangle((6, 6, W - 7, H - 7), radius=22, outline=(255, 204, 0), width=3)
         kareler.append(kare)
-    palet = kareler[N // 2].quantize(colors=200, dither=0)
+    palet = kareler[N // 3].quantize(colors=220, dither=0)
     kareler = [k.quantize(palette=palet, dither=0) for k in kareler]
     cikti = _io.BytesIO()
-    kareler[0].save(cikti, format="GIF", save_all=True, append_images=kareler[1:], duration=70, loop=0, disposal=1)
+    kareler[0].save(cikti, format="GIF", save_all=True, append_images=kareler[1:], duration=60, loop=0, disposal=1)
     return cikti.getvalue()
 
 
@@ -28817,7 +28848,7 @@ async def _bonus(uid, guild):
     await dm_gonder(uid, discord.Embed(
         title="🎉 Bugünün tüm görevlerini bitirdin!",
         description=f"Bonus: **+{para(miktar)} 🪙**" + (f"\n🔥 **{seri} günlük** seri!" if seri > 1 else ""),
-        color=0xF1C40F), sessiz=True)
+        color=0xFFCC00), sessiz=True)
 
 
 def gorev_embed(uid, baslik="🎯 Günlük görevlerin"):
@@ -28829,7 +28860,7 @@ def gorev_embed(uid, baslik="🎯 Günlük görevlerin"):
         satir.append(f"{'✅' if ok else '⬜'} {yazi} — **{ilerleme(k, g)}/{g['h']}** • +{para(g['a'])} 🪙 +{g['x']} XP")
         toplam += g["a"]
     seri = veri["seri"].get(str(uid), {"n": 0, "son": ""})
-    e = discord.Embed(title=baslik, description="\n".join(satir), color=0x5865F2)
+    e = discord.Embed(title=baslik, description="\n".join(satir), color=0xFFCC00)
     e.add_field(name="🎁 Hepsini bitirirsen", value=f"+{para(TUM_GOREV_BONUS)} 🪙 bonus (seri başına +100)" if not k["bonus"] else "✅ Bonus alındı", inline=False)
     if seri["n"] and seri["son"] in (bugun(), (datetime.datetime.now(TR) - datetime.timedelta(days=1)).strftime("%Y-%m-%d")):
         e.add_field(name="🔥 Seri", value=f"{seri['n']} gün", inline=True)
@@ -28946,13 +28977,13 @@ class Onay(discord.ui.View):
 def dukkan_embed(uid, kat=None):
     bakiye = m("v15").eko(0, uid)["bakiye"]
     if kat is None:
-        e = discord.Embed(title="🛒 THEDLAXBOT Dükkanı", color=0xF1C40F,
+        e = discord.Embed(title="🛒 THEDLAXBOT Dükkanı", color=0xFFCC00,
                           description=f"**{len(URUNLER)} ürün** • Altınların tüm sunucularda geçerli.\nAşağıdan kategori seç 👇\n\n"
                                       + "\n".join(f"{ad} — {sum(1 for u in URUNLER.values() if u[2] == t)} ürün" for ad, t in KATEGORILER.values()))
     else:
         ad, tur = KATEGORILER[kat]
         satir = [f"`{no}` {u[0]} **{u[1]}** — " + (f"~~{para(u[3])}~~ **{para(sys.modules['v51'].indirim(no, u[3]))} 🪙**" if sys.modules['v51'].indirim(no, u[3]) != u[3] else f"**{para(u[3])} 🪙**") + f"\n　_{u[4]}_" for no, u in URUNLER.items() if u[2] == tur]
-        e = discord.Embed(title=f"🛒 {ad}", description="\n".join(satir), color=0xF1C40F)
+        e = discord.Embed(title=f"🛒 {ad}", description="\n".join(satir), color=0xFFCC00)
     e.set_footer(text=f"Satın al: td!dukkanal <numara> • Bakiyen: {para(bakiye)} 🪙 • Altın kazan: td!gorevler")
     return e
 
@@ -29101,7 +29132,7 @@ class V45Cog(commands.Cog):
         """🏁 (Bot sahibi) Global sezonu şimdi bitir: herkesin altını ve seviyesi sıfırlanır, herkese ödül yatar"""
         v42 = m("v42")
         sonuc, sv, sr = v42.hesapla()
-        e = discord.Embed(title="⚠️ Global sezon şimdi bitsin mi?", color=0xE74C3C,
+        e = discord.Embed(title="⚠️ Global sezon şimdi bitsin mi?", color=0xFFCC00,
                           description=f"Herkesin **altını (cüzdan + banka) ve seviyesi sıfırlanacak**. **Geri alınamaz** (yedek `sezon_yedek_*.json` olarak alınır).\n\n"
                                       f"🎁 **Herkese ödül:** katılımcı **{para(len(sonuc))}** kişiye toplam **{para(sum(r['altin'] for r in sonuc.values()))} 🪙** dağıtılır "
                                       f"(katılım, seviye, sıralama ve başarım ödülleri, ilk 3'e PREMIUM günü). Ödüller yeni sezonun başlangıç altını olur, herkese DM gider.\n"
@@ -29122,7 +29153,7 @@ class V45Cog(commands.Cog):
             satir.append(f"{KAZANC_AD[t]}: **{para(a)}** / {para(int(tavan * c))} 🪙")
         g = gorev_kaydi(uid)
         gorev = sum(x["a"] for x in g["gorevler"] if x["t"] in g["alindi"])
-        e = discord.Embed(title="💰 Bugünkü kazancın", description="\n".join(satir), color=0xF1C40F)
+        e = discord.Embed(title="💰 Bugünkü kazancın", description="\n".join(satir), color=0xFFCC00)
         e.add_field(name="🎯 Görev ödülleri", value=f"**{para(gorev)}** 🪙 (`td!gorevler`)", inline=False)
         e.add_field(name="📈 Seviye atlayınca", value="Her yeni seviyede **seviye × 25** 🪙", inline=False)
         e.set_footer(text=f"Pasif toplam: {para(toplam)} 🪙" + (f" • 💎 PREMIUM x{c:g}" if c > 1 else " • 💎 PREMIUM ile daha çok") + " • Sezon: td!gsezon")
@@ -29144,7 +29175,7 @@ class V45Cog(commands.Cog):
             return await ctx.send("Kullanım: `td!dukkanal <numara>` (numaralar `td!dukkan` listesinde)")
         bakiye = m("v15").eko(0, ctx.author.id)["bakiye"]
         e = discord.Embed(title=f"{u[0]} {u[1]}", description=f"{u[4]}\n\nFiyat: **{para(u[3])} 🪙** • Cüzdanın: **{para(bakiye)} 🪙** "
-                                                               + ("✅" if bakiye >= u[3] else "❌ yetersiz"), color=0xF1C40F)
+                                                               + ("✅" if bakiye >= u[3] else "❌ yetersiz"), color=0xFFCC00)
         await ctx.send(embed=e, view=Onay(ctx.author.id, no))
 
     @commands.command(name="urunlerim", aliases=["ürünlerim", "inventory", "dukkanenvanter"], usage="[@kişi]")
@@ -29689,7 +29720,7 @@ def _parcala(cevap):
 # ======================================================================= td!model
 def model_embed(uid, plan):
     mevcut = secili(uid, plan)
-    e = discord.Embed(title="🤖 Dlax yapay zeka modelleri", color=0x5865F2,
+    e = discord.Embed(title="🤖 Dlax yapay zeka modelleri", color=0xFFCC00,
                       description=f"Planın: {PLAN_EMOJI[plan]} **{PLAN_AD[plan]}** • Seçili model: **{mevcut['ad']}**\n"
                                   "Model yükseldikçe yapay zeka daha **güçlü**, daha **uzun düşünen** ve daha **ayrıntılı** olur.\n"
                                   "Seçmek için aşağıdaki menüyü kullan ya da `td!model <ad>` yaz.")
@@ -30344,14 +30375,14 @@ class YagmurView(discord.ui.View):
         self.stop()
         ver(interaction.user.id, self.miktar)
         _s48("yagmur", interaction.user.id)
-        e = discord.Embed(title="🪙 Altın yağmuru bitti", color=0xF1C40F,
+        e = discord.Embed(title="🪙 Altın yağmuru bitti", color=0xFFCC00,
                           description=f"{interaction.user.mention} en hızlı davrandı ve **{para(self.miktar)} 🪙** kazandı!")
         await interaction.response.edit_message(embed=e, view=None)
 
     async def on_timeout(self):
         if self.alan is None and self.mesaj is not None:
             try:
-                await self.mesaj.edit(content=None, embed=discord.Embed(title="🪙 Altın yağmuru kimse almadan bitti", color=0x95A5A6), view=None)
+                await self.mesaj.edit(content=None, embed=discord.Embed(title="🪙 Altın yağmuru kimse almadan bitti", color=0xFFCC00), view=None)
             except discord.HTTPException:
                 pass
 
@@ -30363,14 +30394,14 @@ async def olay_gonder(ch, tur=None):
         if tur == "yagmur":
             miktar = int(random.randint(*YAGMUR) * c)
             v = YagmurView(miktar)
-            e = discord.Embed(title="🪙 ALTIN YAĞMURU!", color=0xF1C40F,
+            e = discord.Embed(title="🪙 ALTIN YAĞMURU!", color=0xFFCC00,
                               description=f"Gökyüzünden **{para(miktar)} 🪙** düştü! İlk basan alır 👇" + (f"\n{etkinlik_yazi()}" if c > 1 else ""))
             v.mesaj = await ch.send(embed=e, view=v)
         else:
             kelime = random.choice(KELIMELER)
             miktar = int(random.randint(*HAZINE) * c)
             HAZINELER[ch.id] = (kelime, miktar, time.time() + 300)
-            e = discord.Embed(title="🗺️ HAZİNE AVI!", color=0xE67E22,
+            e = discord.Embed(title="🗺️ HAZİNE AVI!", color=0xFFCC00,
                               description=f"Gizli kelime: **`{kelime}`**\nBu kanala **ilk yazan** **{para(miktar)} 🪙** kazanır! (5 dakika)")
             await ch.send(embed=e)
         return True
@@ -30758,7 +30789,7 @@ class BossView(discord.ui.View):
         yuzde = max(0, self.hp) / self.maxhp
         bar = "🟥" * int(yuzde * 10) + "⬛" * (10 - int(yuzde * 10))
         ust = sorted(self.hasar.items(), key=lambda x: -x[1])[:3]
-        e = discord.Embed(title=f"⚔️ BOSS: {self.ad}", color=0xE74C3C,
+        e = discord.Embed(title=f"⚔️ BOSS: {self.ad}", color=0xFFCC00,
                           description=f"{bar} **{max(0, self.hp):,}/{self.maxhp:,}** HP".replace(",", ".")
                                       + "\nButona bas ve saldır! (15 sn'de bir)\n"
                                       + ("\n".join(f"{['🥇', '🥈', '🥉'][i]} <@{u}> — {d} hasar" for i, (u, d) in enumerate(ust)) or "_Henüz saldıran yok_")
@@ -30807,7 +30838,7 @@ class BossView(discord.ui.View):
         for u in self.hasar:
             ver(u, 100)
         try:
-            await self.mesaj.edit(embed=discord.Embed(title=f"💨 {self.ad} kaçtı!", color=0x95A5A6,
+            await self.mesaj.edit(embed=discord.Embed(title=f"💨 {self.ad} kaçtı!", color=0xFFCC00,
                                                        description=f"Boss yenilmeden kaçtı. {len(self.hasar)} savaşçıya 100 🪙 teselli."), view=None)
         except discord.HTTPException:
             pass
@@ -30871,7 +30902,7 @@ async def lig_bitir(bot):
         gecen.append([u, p, n])
         if oto_acik():
             try:
-                await m("v45").dm_gonder(int(u), discord.Embed(title="🏆 Haftalık lig sonuçlandı!", color=0xF1C40F,
+                await m("v45").dm_gonder(int(u), discord.Embed(title="🏆 Haftalık lig sonuçlandı!", color=0xFFCC00,
                                           description=f"**{i + 1}.** oldun! Puan: **{p}** • Ödül: **+{para(n)} 🪙**\nYeni hafta başladı: `td!lig`"), sessiz=True)
                 await asyncio.sleep(1.5)
             except Exception:
@@ -31006,7 +31037,7 @@ class V48Cog(commands.Cog):
         sen = pu.get(str(ctx.author.id), 0)
         sira = next((i for i, (u, _) in enumerate(sorted(pu.items(), key=lambda x: -x[1]), 1) if u == str(ctx.author.id)), None)
         satir = [f"{(['🥇', '🥈', '🥉'] + [f'**{i}.**' for i in range(4, 11)])[i]} <@{u}> — {p} puan • {para(LIG_ODUL[i])} 🪙" for i, (u, p) in enumerate(ilk)]
-        e = discord.Embed(title="🏆 Haftalık lig", description="\n".join(satir) or "_Bu hafta henüz puan yok_", color=0xF1C40F)
+        e = discord.Embed(title="🏆 Haftalık lig", description="\n".join(satir) or "_Bu hafta henüz puan yok_", color=0xFFCC00)
         e.add_field(name="Senin durumun", value=f"**{sen}** puan" + (f" • **{sira}.** sıra" if sira else ""), inline=False)
         if veri["lig"]["gecen"]:
             e.add_field(name="Geçen hafta", value="\n".join(f"{i + 1}. <@{u}> — {p} puan" for i, (u, p, _) in enumerate(veri["lig"]["gecen"][:3])), inline=False)
@@ -31019,7 +31050,7 @@ class V48Cog(commands.Cog):
         """🏅 50 yeni başarım: ilerlemen ve ödüller"""
         yeni = basarim_kontrol(ctx.author.id)
         alinan = set(veri["basarim"].get(str(ctx.author.id), []))
-        e = discord.Embed(title=f"🏅 Başarımlar ({len(alinan)}/{len(BASARIMLAR)})", color=0xF1C40F)
+        e = discord.Embed(title=f"🏅 Başarımlar ({len(alinan)}/{len(BASARIMLAR)})", color=0xFFCC00)
         for ad, anahtar, esikler, emoji in AILELER:
             v = sayac(ctx.author.id, anahtar)
             satir = []
@@ -31477,7 +31508,7 @@ class V49Cog(commands.Cog):
         toplam = sum(b for b, _ in bakiyeler)
         ilk = "\n".join(f"{i + 1}. <@{u}> {para(b)}" for i, (b, u) in enumerate(bakiyeler[:5]))
         kredi = sum(k["borc"] for k in veri["kredi"].values())
-        e = discord.Embed(title="📊 Ekonomi paneli", color=0x2ECC71)
+        e = discord.Embed(title="📊 Ekonomi paneli", color=0xFFCC00)
         e.add_field(name="Dolaşımdaki altın", value=f"{para(toplam)} 🪙 ({len(bakiyeler)} cüzdan)")
         e.add_field(name="Yakılan (vergi/komisyon)", value=f"{para(veri['yakilan'])} 🪙")
         e.add_field(name="Açık kredi", value=f"{len(veri['kredi'])} • {para(kredi)} 🪙")
@@ -31592,7 +31623,7 @@ def yonetici(ctx):
 
 def rapor_embed(guild, g, baslik, kaynak):
     top = sorted(kaynak["msg"].items(), key=lambda x: -x[1])[:5]
-    e = discord.Embed(title=baslik, color=0x3498DB)
+    e = discord.Embed(title=baslik, color=0xFFCC00)
     e.add_field(name="Mesaj", value=str(sum(kaynak["msg"].values())))
     e.add_field(name="Katılan / Ayrılan", value=f"{kaynak['kat']} / {kaynak['ayr']}")
     e.add_field(name="Aktif kişi", value=str(len(kaynak["msg"])))
@@ -31635,7 +31666,7 @@ class V50Cog(commands.Cog):
         g = gv(s.id)
         bot_say = sum(1 for u in s.members if u.bot)
         riskli = sum(1 for r in s.roles if not r.is_default() and r.permissions.administrator)
-        e = discord.Embed(title=f"🛡️ {s.name} — yönetim paneli", color=0x2ECC71)
+        e = discord.Embed(title=f"🛡️ {s.name} — yönetim paneli", color=0xFFCC00)
         e.add_field(name="Üye", value=f"{s.member_count} (bot: {bot_say})")
         e.add_field(name="Kanal / Rol", value=f"{len(s.channels)} / {len(s.roles)}")
         e.add_field(name="Yönetici rolü", value=str(riskli))
@@ -32050,16 +32081,16 @@ async def mezat_bitir(bot, mid):
 
 # ======================================================================= döngü
 def sezon_embed(kalan):
-    return discord.Embed(title=f"⏳ Sezonun bitmesine {kalan} gün kaldı!", color=0xE67E22,
+    return discord.Embed(title=f"⏳ Sezonun bitmesine {kalan} gün kaldı!", color=0xFFCC00,
                          description="Hızlanın! 1'inde sezon bitiyor: seviye ve altınlar sıfırlanacak, **herkese sezon ödülü** verilecek.\n"
                                      "Altınını harcamak ya da sıralamada yükselmek için son günler: `td!gorevler` • `td!dukkan` • `td!gsezon`")
 
 
 def kampanya_embed(son_gun):
     if son_gun:
-        return discord.Embed(title="🏷️ Yılbaşı kampanyasında SON GÜN!", color=0xE74C3C,
+        return discord.Embed(title="🏷️ Yılbaşı kampanyasında SON GÜN!", color=0xFFCC00,
                              description="Bu gece 00:00'da bitiyor: dükkan, PREMIUM, rol marketi ve alet geliştirme **%50 indirimli**.\n`td!dukkan` • `td!premium`")
-    return discord.Embed(title="🏷️ Yılbaşı kampanyası başladı: HER ŞEY %50 İNDİRİMLİ!", color=0xF1C40F,
+    return discord.Embed(title="🏷️ Yılbaşı kampanyası başladı: HER ŞEY %50 İNDİRİMLİ!", color=0xFFCC00,
                          description="1 Ocak'a kadar dükkan, **PREMIUM**, rol marketi ve alet geliştirme yarı fiyatına!\n`td!dukkan` • `td!premium` • `td!kampanya`")
 
 
@@ -32274,7 +32305,7 @@ class V51Cog(commands.Cog):
         veri["tanitim"].append(str(guild.id))
         isaretle()
         adaylar = [guild.system_channel] + list(guild.text_channels)
-        e = discord.Embed(title="👋 Merhaba, ben THEDLAX-BOT!", color=0xF1C40F,
+        e = discord.Embed(title="👋 Merhaba, ben THEDLAX-BOT!", color=0xFFCC00,
                           description="Türkçe, çok amaçlı bir Discord botuyum. Beni eklediğin için teşekkürler! 🎉\n\n"
                                       "🤖 **Yapay zeka** sohbeti ve görsel üretimi  •  🪙 Tüm sunucularda ortak **altın/ekonomi**, dükkan, günlük görevler\n"
                                       "🎮 Mini oyunlar, boss, loto, çiftlik, borsa  •  🏆 Seviye, sezon ve haftalık lig\n"
@@ -32692,7 +32723,7 @@ class HediyeView(discord.ui.View):
         ver(uid, HEDIYE)
         isaretle()
         kaydet()
-        e = discord.Embed(title="🎉 Yılsonu hediyen cüzdanında!", color=0xF1C40F,
+        e = discord.Embed(title="🎉 Yılsonu hediyen cüzdanında!", color=0xFFCC00,
                           description=f"**+{para(HEDIYE)} 🪙 Dlax Coin** hesabına eklendi. Mutlu yıllar! 🥳\nHarcamak için `td!dukkan`")
         try:
             await interaction.response.edit_message(embed=e, view=None)
@@ -32701,7 +32732,7 @@ class HediyeView(discord.ui.View):
 
 
 def hediye_embed():
-    return discord.Embed(title="🎁 Yılsonu hediyesi!", color=0xF1C40F,
+    return discord.Embed(title="🎁 Yılsonu hediyesi!", color=0xFFCC00,
                          description=f"Mutlu yıllar! Sana yılsonu hediyesi: **{para(HEDIYE)} Dlax Coin!** 🪙\nAşağıdaki butona dokunarak al. (15 Ocak'a kadar geçerli)")
 
 
@@ -32759,7 +32790,7 @@ class GeyikView(discord.ui.View):
         self.avlayan.append((interaction.user.id, odul))
         ver(interaction.user.id, odul)
         satir = "\n".join(f"{['🥇', '🥈', '🥉'][i]} <@{u}> **+{para(o)} 🪙**" for i, (u, o) in enumerate(self.avlayan))
-        e = discord.Embed(title="🦌 Geyik avı", color=0x8B4513, description="Vahşi bir geyik göründü! İlk 3 avcı ödül alır.\n" + satir)
+        e = discord.Embed(title="🦌 Geyik avı", color=0xFFCC00, description="Vahşi bir geyik göründü! İlk 3 avcı ödül alır.\n" + satir)
         if len(self.avlayan) >= 3:
             self.stop()
             await interaction.response.edit_message(embed=e, view=None)
@@ -32816,7 +32847,7 @@ class KartopuView(discord.ui.View):
             for u, n in self.puan[t].items():
                 ver(u, int(min(4000, 300 + n * 120) * c) if t == kazanan else int(150 * c))
         try:
-            await self.mesaj.edit(embed=discord.Embed(title="❄️ Kartopu savaşı bitti", color=0x3498DB,
+            await self.mesaj.edit(embed=discord.Embed(title="❄️ Kartopu savaşı bitti", color=0xFFCC00,
                                                      description=yazi + "\nKazanan takıma kartopu başına ödül, diğerlerine teselli ödülü yattı."), view=None)
         except discord.HTTPException:
             pass
@@ -32847,7 +32878,7 @@ class KutuView(discord.ui.View):
     async def on_timeout(self):
         if self.mesaj:
             try:
-                await self.mesaj.edit(embed=discord.Embed(title="🎁 Hediye kutuları kapandı", color=0x95A5A6,
+                await self.mesaj.edit(embed=discord.Embed(title="🎁 Hediye kutuları kapandı", color=0xFFCC00,
                                                          description=f"{len(self.alan)} kişi kutu açtı."), view=None)
             except discord.HTTPException:
                 pass
@@ -32872,20 +32903,20 @@ class KardanAdamView(discord.ui.View):
             c = carpan()
             for u in self.yapan:
                 ver(u, int(1500 * c))
-            return await interaction.response.edit_message(embed=discord.Embed(title="⛄ Kardan adam tamamlandı!", color=0xFFFFFF,
+            return await interaction.response.edit_message(embed=discord.Embed(title="⛄ Kardan adam tamamlandı!", color=0xFFCC00,
                                                            description=f"{len(self.yapan)} kişi birlikte yaptı, herkese **+{para(int(1500 * c))} 🪙**!"), view=None)
         await interaction.response.edit_message(embed=self.embed(n), view=self)
 
     def embed(self, n):
         bar = "⬜" * int(n / self.HEDEF * 10) + "⬛" * (10 - int(n / self.HEDEF * 10))
-        return discord.Embed(title="⛄ Kardan adam yapalım!", color=0xFFFFFF,
+        return discord.Embed(title="⛄ Kardan adam yapalım!", color=0xFFCC00,
                              description=f"{bar} **{n}/{self.HEDEF}** kar topu\nHerkes butona bassın, 90 saniyede tamamlanırsa **hepsi ödül alır!**")
 
     async def on_timeout(self):
         if self.mesaj and not self.bitti:
             self.bitti = True
             try:
-                await self.mesaj.edit(embed=discord.Embed(title="⛄ Kardan adam erimiş…", color=0x95A5A6,
+                await self.mesaj.edit(embed=discord.Embed(title="⛄ Kardan adam erimiş…", color=0xFFCC00,
                                                          description="Yeterli kar toplanamadı, bir dahaki sefere!"), view=None)
             except discord.HTTPException:
                 pass
@@ -32894,7 +32925,7 @@ class KardanAdamView(discord.ui.View):
 async def kelime_olayi(bot, ch):
     kelime = random.choice(KELIMELER)
     gizli = " ".join(kelime.upper())
-    msg = await ch.send(embed=discord.Embed(title="🎄 Noel kelimesi", color=0x2ECC71,
+    msg = await ch.send(embed=discord.Embed(title="🎄 Noel kelimesi", color=0xFFCC00,
                                             description=f"İlk yazan kazanır: **{gizli}**\n(harfleri birleştirip yaz, 40 sn)"))
 
     def kontrol(x):
@@ -32903,7 +32934,7 @@ async def kelime_olayi(bot, ch):
     try:
         x = await bot.wait_for("message", check=kontrol, timeout=40)
     except asyncio.TimeoutError:
-        return await msg.edit(embed=discord.Embed(title="🎄 Noel kelimesini kimse bilemedi", color=0x95A5A6,
+        return await msg.edit(embed=discord.Embed(title="🎄 Noel kelimesini kimse bilemedi", color=0xFFCC00,
                                                  description=f"Kelime: **{kelime}**"))
     n = int(2500 * carpan())
     ver(x.author.id, n)
@@ -32919,14 +32950,14 @@ async def olay_baslat(bot, ch, tur=None):
             await kelime_olayi(bot, ch)
         elif tur == "geyik":
             v = GeyikView()
-            v.mesaj = await ch.send(embed=discord.Embed(title="🦌 Geyik avı", color=0x8B4513, description="Vahşi bir geyik göründü! **İlk 3 avcı** ödül alır. (60 sn)"), view=v)
+            v.mesaj = await ch.send(embed=discord.Embed(title="🦌 Geyik avı", color=0xFFCC00, description="Vahşi bir geyik göründü! **İlk 3 avcı** ödül alır. (60 sn)"), view=v)
         elif tur == "kartopu":
             v = KartopuView()
-            v.mesaj = await ch.send(embed=discord.Embed(title="❄️ Kartopu savaşı!", color=0x3498DB,
+            v.mesaj = await ch.send(embed=discord.Embed(title="❄️ Kartopu savaşı!", color=0xFFCC00,
                                                          description="Takımını seç ve kartopu at! 75 saniye sonra kazanan takım ödül alır.\n(Bir takım seçince değiştiremezsin)"), view=v)
         elif tur == "kutu":
             v = KutuView()
-            v.mesaj = await ch.send(embed=discord.Embed(title="🎁 Hediye kutuları!", color=0xE74C3C,
+            v.mesaj = await ch.send(embed=discord.Embed(title="🎁 Hediye kutuları!", color=0xFFCC00,
                                                          description="5 kutudan birinde **büyük ikramiye** var! Birini seç. (45 sn)"), view=v)
         elif tur == "kardan":
             v = KardanAdamView()
