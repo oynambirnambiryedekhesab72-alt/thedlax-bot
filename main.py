@@ -5450,7 +5450,10 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-yt_dlp = None      # müzik bakımda: yt-dlp yüklenmiyor
+try:
+    import yt_dlp
+except Exception:
+    yt_dlp = None
 
 try:
     import nacl  # noqa: F401
@@ -6140,8 +6143,7 @@ class Onay(discord.ui.View):
 # Yardım satırları (/help menüsüne eklenir)
 # ----------------------------------------------------------------------
 YARDIM = {
-    "🎵 Müzik (🔧 bakımda)": [
-        "🔧 Müzik özelliği şu an bakımda, bu komutların hepsi \"bakımda\" cevabı verir.",
+    "🎵 Müzik": [
         "`cal <şarkı adı / link>` Şarkı çal ya da kuyruğa ekle (ses kanalında olmalısın)",
         "`durdur` / `devam` Duraklat / devam ettir",
         "`gec` Şarkıyı geç",
@@ -6205,51 +6207,132 @@ class V151(commands.Cog):
     @commands.guild_only()
     async def cal(self, ctx, *, sorgu: str):
         """Şarkı çal ya da kuyruğa ekle"""
-        await ctx.send(MUZIK_BAKIM)
+        hata = muzik_hata()
+        if hata:
+            return await ctx.send(hata)
+        if ctx.author.voice is None or ctx.author.voice.channel is None:
+            return await ctx.send("❌ Önce bir ses kanalına gir.")
+        kanal = ctx.author.voice.channel
+        o = self.oynatici(ctx.guild)
+        if len(o.kuyruk) >= KUYRUK_MAX:
+            return await ctx.send(f"❌ Kuyruk dolu (en fazla {KUYRUK_MAX} şarkı).")
+        vc = ctx.guild.voice_client
+        if vc is not None and vc.channel != kanal and (vc.is_playing() or vc.is_paused()):
+            return await ctx.send("❌ Ben başka bir ses kanalında çalıyorum, o kanala gel.")
+        if ctx.interaction is not None and not ctx.interaction.response.is_done():
+            await ctx.defer()
+        mesaj = await ctx.send(f"🔎 Aranıyor: **{discord.utils.escape_markdown(sorgu[:80])}**", allowed_mentions=NO_PING)
+        try:
+            bilgi = await cozumle(sorgu.strip())
+        except Exception as e:
+            ham = re.sub(r"\x1b\[[0-9;]*m", "", str(e)) or "zaman aşımı"
+            return await mesaj.edit(content=f"❌ Şarkı bulunamadı ya da açılamadı: `{ham[:180]}`\nBaşka bir isim ya da link dene.")
+        if not bilgi["canli"] and bilgi["sure"] > SARKI_MAX_SN:
+            return await mesaj.edit(content=f"❌ Bu video çok uzun (en fazla {SARKI_MAX_SN // 3600} saat).")
+        s = Sarki(bilgi, ctx.author)
+        o.kanal = ctx.channel
+        try:
+            if vc is None or not vc.is_connected():
+                vc = await kanal.connect(self_deaf=True)
+            elif vc.channel != kanal:
+                await vc.move_to(kanal)
+        except Exception as e:
+            return await mesaj.edit(content=f"❌ Ses kanalına giremedim: `{str(e)[:150]}` (izinleri kontrol et)")
+        o.kuyruk.append(s)
+        bos = not (vc.is_playing() or vc.is_paused())
+        ad = discord.utils.escape_markdown(s.baslik)[:90]
+        if bos:
+            await mesaj.edit(content=f"✅ Çalınıyor: **{ad}**")
+            await o.sonraki()
+        else:
+            await mesaj.edit(content=f"➕ Kuyruğa eklendi (**{len(o.kuyruk)}.** sırada): **{ad}**")
 
     @commands.hybrid_command(name="durdur", aliases=["pause", "duraklat"])
     @commands.guild_only()
     async def durdur(self, ctx):
         """Müziği duraklat"""
-        await ctx.send(MUZIK_BAKIM)
+        h = self.ayni_kanal_hata(ctx)
+        if h:
+            return await ctx.send(h)
+        self.oynatici(ctx.guild).duraklat()
+        await ctx.send("⏸️ Duraklatıldı.")
 
     @commands.hybrid_command(name="devam", aliases=["resume", "surdur"])
     @commands.guild_only()
     async def devam(self, ctx):
         """Duraklatılan müziği devam ettir"""
-        await ctx.send(MUZIK_BAKIM)
+        h = self.ayni_kanal_hata(ctx)
+        if h:
+            return await ctx.send(h)
+        self.oynatici(ctx.guild).devam_et()
+        await ctx.send("▶️ Devam ediyor.")
 
     @commands.hybrid_command(name="gec", aliases=["geç", "skip", "s"])
     @commands.guild_only()
     async def gec(self, ctx):
         """Şarkıyı geç"""
-        await ctx.send(MUZIK_BAKIM)
+        h = self.ayni_kanal_hata(ctx)
+        if h:
+            return await ctx.send(h)
+        if self.oynatici(ctx.guild).gec():
+            await ctx.send("⏭️ Geçildi.")
+        else:
+            await ctx.send("Şu an çalan bir şey yok.")
 
     @commands.hybrid_command(name="dur", aliases=["stop", "ayril", "ayrıl", "leave"])
     @commands.guild_only()
     async def dur(self, ctx):
         """Müziği bitir, kuyruğu temizle ve kanaldan çık"""
-        await ctx.send(MUZIK_BAKIM)
+        h = self.ayni_kanal_hata(ctx)
+        if h:
+            return await ctx.send(h)
+        await self.oynatici(ctx.guild).hepsini_durdur()
+        await ctx.send("⏹️ Müzik durduruldu, kanaldan ayrıldım.")
 
     @commands.hybrid_command(name="kuyruk", aliases=["queue", "q"], usage="[sayfa]")
     @app_commands.describe(sayfa="Sayfa numarası")
     @commands.guild_only()
     async def kuyruk(self, ctx, sayfa: int = 1):
         """Sıradaki şarkıları göster"""
-        await ctx.send(MUZIK_BAKIM)
+        o = self.oynatici(ctx.guild)
+        if not o.simdi and not o.kuyruk:
+            return await ctx.send("📭 Kuyruk boş. `td!cal <şarkı>` ile ekle.")
+        liste = list(o.kuyruk)
+        sayfa = max(1, sayfa)
+        bas = (sayfa - 1) * 10
+        satir = [f"`{bas + i}.` {discord.utils.escape_markdown(x.baslik)[:60]} • {sure_str(x.sure)}"
+                 for i, x in enumerate(liste[bas:bas + 10], 1)]
+        e = discord.Embed(title="📜 Müzik kuyruğu", color=0xF1C40F)
+        if o.simdi:
+            e.add_field(name="🎶 Şimdi", value=discord.utils.escape_markdown(o.simdi.baslik)[:100], inline=False)
+        e.description = "\n".join(satir) or "Bu sayfada şarkı yok."
+        e.set_footer(text=f"Sayfa {sayfa}/{max(1, (len(liste) + 9) // 10)} • {len(liste)} şarkı sırada")
+        await ctx.send(embed=e)
 
     @commands.hybrid_command(name="simdi", aliases=["np", "calan", "çalan"])
     @commands.guild_only()
     async def simdi(self, ctx):
         """Çalan şarkıyı göster"""
-        await ctx.send(MUZIK_BAKIM)
+        o = self.oynatici(ctx.guild)
+        if not o.simdi:
+            return await ctx.send("Şu an çalan bir şey yok.")
+        await ctx.send(embed=o.np_embed(o.simdi))
 
     @commands.hybrid_command(name="ses", aliases=["volume", "vol"], usage="[1-100]")
     @app_commands.describe(deger="Ses seviyesi (1-100), boşsa mevcut seviye gösterilir")
     @commands.guild_only()
     async def ses(self, ctx, deger: int = None):
         """Ses seviyesini ayarla"""
-        await ctx.send(MUZIK_BAKIM)
+        o = self.oynatici(ctx.guild)
+        if deger is None:
+            return await ctx.send(f"🔊 Ses seviyesi: **%{int(o.ses * 100)}**")
+        h = self.ayni_kanal_hata(ctx)
+        if h:
+            return await ctx.send(h)
+        if not 1 <= deger <= 100:
+            return await ctx.send("❌ 1 ile 100 arasında bir sayı yaz.")
+        o.ses_ayarla(deger)
+        await ctx.send(f"🔊 Ses **%{deger}** yapıldı.")
 
     @commands.hybrid_command(name="dongu", aliases=["döngü", "loop"], usage="[kapali/sarki/kuyruk]")
     @app_commands.describe(mod="Döngü modu (boşsa sıradaki moda geçer)")
@@ -6261,26 +6344,53 @@ class V151(commands.Cog):
     @commands.guild_only()
     async def dongu(self, ctx, mod: str = None):
         """Döngü modunu ayarla"""
-        await ctx.send(MUZIK_BAKIM)
+        o = self.oynatici(ctx.guild)
+        sira = ["kapali", "sarki", "kuyruk"]
+        mod = (mod or "").lower().replace("ı", "i").replace("ş", "s")
+        o.dongu = mod if mod in sira else sira[(sira.index(o.dongu) + 1) % 3]
+        await ctx.send(f"🔁 Döngü: **{DONGU_ADI[o.dongu]}**")
 
     @commands.hybrid_command(name="karistir", aliases=["karıştır", "shuffle"])
     @commands.guild_only()
     async def karistir(self, ctx):
         """Kuyruğu karıştır"""
-        await ctx.send(MUZIK_BAKIM)
+        h = self.ayni_kanal_hata(ctx)
+        if h:
+            return await ctx.send(h)
+        o = self.oynatici(ctx.guild)
+        liste = list(o.kuyruk)
+        random.shuffle(liste)
+        o.kuyruk = deque(liste)
+        await ctx.send("🔀 Kuyruk karıştırıldı.")
 
     @commands.hybrid_command(name="kuyrukcikar", aliases=["kuyrukçıkar", "remove"], usage="<sıra>")
     @commands.guild_only()
     async def kuyrukcikar(self, ctx, sira: int):
         """Kuyruktan şarkı çıkar"""
-        await ctx.send(MUZIK_BAKIM)
+        h = self.ayni_kanal_hata(ctx)
+        if h:
+            return await ctx.send(h)
+        o = self.oynatici(ctx.guild)
+        if not 1 <= sira <= len(o.kuyruk):
+            return await ctx.send("❌ Geçersiz sıra numarası. `td!kuyruk` ile bak.")
+        liste = list(o.kuyruk)
+        gidenler = liste.pop(sira - 1)
+        o.kuyruk = deque(liste)
+        await ctx.send(f"🗑️ Kuyruktan çıkarıldı: **{discord.utils.escape_markdown(gidenler.baslik)[:90]}**", allowed_mentions=NO_PING)
 
     @commands.hybrid_command(name="jskur")
     @commands.has_permissions(manage_guild=True)
     @commands.guild_only()
     async def jskur(self, ctx):
         """YouTube için gereken JS çalıştırıcıyı (deno) indirip kurar (yetkili)"""
-        await ctx.send(MUZIK_BAKIM)
+        if js_bul() is not None:
+            return await ctx.send(f"✅ JS çalıştırıcı zaten kurulu: `{js_bul()[0]}`")
+        m = await ctx.send("⏳ Deno indiriliyor...")
+        try:
+            await asyncio.get_running_loop().run_in_executor(None, deno_indir)
+            await m.edit(content="✅ Deno kuruldu.")
+        except Exception as e:
+            await m.edit(content=f"❌ Kurulamadı: `{str(e)[:150]}`")
 
     @commands.Cog.listener()
     async def on_ready(self):
@@ -6303,7 +6413,19 @@ class V151(commands.Cog):
     @commands.guild_only()
     async def muzikdurum(self, ctx):
         """Müzik sisteminin durumunu ve YouTube engelini test et (yetkili)"""
-        await ctx.send(MUZIK_BAKIM)
+        e = discord.Embed(title="🎵 Müzik durumu", color=0xF1C40F)
+        e.add_field(name="Eksik", value=muzik_hata() or "✅ Yok", inline=False)
+        js = js_bul()
+        e.add_field(name="JS çalıştırıcı", value=js[0] if js else "❌ yok", inline=True)
+        e.add_field(name="yt-dlp", value=getattr(getattr(yt_dlp, "version", None), "__version__", "?") if yt_dlp else "❌", inline=True)
+        m = await ctx.send(embed=e)
+        try:
+            t0 = time.time()
+            await asyncio.wait_for(cozumle("ytsearch1:test"), 100)
+            e.add_field(name="YouTube testi", value=f"✅ {time.time() - t0:.1f} sn", inline=False)
+        except Exception as ex:
+            e.add_field(name="YouTube testi", value=f"❌ {str(ex)[:200] or 'zaman aşımı'}", inline=False)
+        await m.edit(embed=e)
 
     # ---- Müzik olayları: kanalda kimse kalmazsa / bot atılırsa ----
     @commands.Cog.listener()
