@@ -21412,7 +21412,12 @@ class YonetCog(commands.Cog, name="Yonet26"):
     @commands.command(name="duyuru", usage="ekle <aralık> #kanal <mesaj> | liste | sil <no> | test <no>")
     @commands.guild_only()
     async def duyuru(self, ctx, islem: str = "liste", *, metin: str = ""):
-        """Tekrarlayan otomatik duyuru (sunucuyu yönet). Örnek: td!duyuru ekle 6sa #genel Kurallara göz at!"""
+        """Tekrarlayan otomatik duyuru (sunucuyu yönet). Örnek: td!duyuru ekle 6sa #genel Kurallara göz at! • Bot sahibi: td!duyuru <yazı> → tüm sunuculara otomatik"""
+        if islem.lower() not in ("ekle", "liste", "sil", "test") and await self.bot.is_owner(ctx.author):
+            kokcog = self.bot.get_cog("V41Cog")
+            kmd = self.bot.get_command("reklamduyuru")
+            if kokcog is not None and kmd is not None:
+                return await kmd.callback(kokcog, ctx, metin=(islem + " " + metin).strip())
         if not await yetkili_mi(ctx):
             return await ctx.send("❌ Sunucuyu Yönet yetkisi gerekir.")
         L = sg(ctx.guild.id)["duyuru"]
