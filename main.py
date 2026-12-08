@@ -1550,6 +1550,67 @@ def yardim_banner_olustur(ad="THEDLAX BOT", alt="Yardım Merkezi"):
     return cikti.getvalue()
 
 
+def hosgeldin_gif_olustur(isim, sunucu, uye_no, avatar_bayt):
+    """Yarı siyah + sarı tema hoş geldin GIF'i: nabız atan avatar halkası, parlayan başlık, yanıp sönen yıldızlar. Ayrı thread'de çalışır."""
+    import math
+    import io as _io
+    from PIL import ImageChops
+    W, H, N = 640, 220, 24
+    zemin = Image.new("RGB", (W, H))
+    px = zemin.load()
+    for y in range(H):
+        for x in range(W):
+            t = (y / H) * 0.6 + (x / W) * 0.4
+            px[x, y] = (int(10 + 24 * t * t), int(10 + 18 * t * t), int(10 + 2 * t * t))
+    try:
+        av = Image.open(_io.BytesIO(avatar_bayt)).convert("RGB").resize((110, 110))
+    except Exception:
+        av = Image.new("RGB", (110, 110), (40, 40, 40))
+    maske_av = Image.new("L", (110, 110), 0)
+    ImageDraw.Draw(maske_av).ellipse((0, 0, 109, 109), fill=255)
+    f_b = _yazi_tipi(46)
+    f_i = _yazi_tipi(26)
+    f_k = _yazi_tipi(17, False)
+    isim = isim if len(isim) <= 22 else isim[:21] + "…"
+    maske = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(maske).text((190, 36), "HOŞ GELDİN", font=f_b, fill=255)
+    altin = Image.new("RGB", (W, H))
+    ap = altin.load()
+    for y in range(H):
+        for x in range(W):
+            k = min(1.0, max(0.0, (y - 36) / 50))
+            ap[x, y] = (255, int(214 - 40 * k), int(40 - 30 * k))
+    yildiz = [(170, 30, 0.0), (590, 40, 1.5), (240, 200, 3.0), (560, 190, 4.4), (610, 110, 2.2), (30, 120, 5.0)]
+    kareler = []
+    for i in range(N):
+        p = i / N
+        kare = zemin.copy()
+        kare.paste(altin, (0, 0), maske)
+        pk = Image.new("L", (W, H), 0)
+        cx = -100 + (W + 200) * p
+        ImageDraw.Draw(pk).polygon([(cx - 24, 0), (cx + 4, 0), (cx + 26, H), (cx - 2, H)], fill=190)
+        kare.paste(Image.new("RGB", (W, H), (255, 250, 220)), (0, 0), ImageChops.multiply(pk, maske))
+        c = ImageDraw.Draw(kare)
+        r = 62 + int(5 * math.sin(2 * math.pi * p))
+        c.ellipse((90 - r, 110 - r, 90 + r, 110 + r), outline=(255, 204, 0), width=4)
+        kare.paste(av, (35, 55), maske_av)
+        c.text((190, 108), isim, font=f_i, fill=(245, 245, 245))
+        c.text((190, 150), f"{sunucu[:28]} • {uye_no}. üye", font=f_k, fill=(255, 204, 0))
+        for sx, sy, f in yildiz:
+            a = 0.5 + 0.5 * math.sin(2 * math.pi * p * 2 + f)
+            rr = 2 + 4 * a
+            c.polygon([(sx, sy - rr * 1.6), (sx + rr * .4, sy - rr * .4), (sx + rr * 1.6, sy), (sx + rr * .4, sy + rr * .4),
+                       (sx, sy + rr * 1.6), (sx - rr * .4, sy + rr * .4), (sx - rr * 1.6, sy), (sx - rr * .4, sy - rr * .4)],
+                      fill=(255, int(190 + 60 * a), int(40 + 150 * a)))
+        c.rounded_rectangle((5, 5, W - 6, H - 6), radius=20, outline=(255, 204, 0), width=3)
+        kareler.append(kare)
+    palet = kareler[N // 3].quantize(colors=200, dither=0)
+    kareler = [k.quantize(palette=palet, dither=0) for k in kareler]
+    cikti = _io.BytesIO()
+    kareler[0].save(cikti, format="GIF", save_all=True, append_images=kareler[1:], duration=70, loop=0, disposal=1)
+    return cikti.getvalue()
+
+
 async def yardim_banner_al(ad="THEDLAX BOT", alt="Yardım Merkezi"):
     if not PIL_VAR:
         return None
@@ -4970,8 +5031,16 @@ class V15(commands.Cog):
         if h["kanal"]:
             kanal = guild.get_channel(h["kanal"])
             if kanal is not None:
+                dosya = None
+                if PIL_VAR:
+                    try:                                   # sarı-siyah animasyonlu hoş geldin kartı
+                        av = await uye.display_avatar.replace(size=128, format="png").read()
+                        gif = await asyncio.to_thread(hosgeldin_gif_olustur, uye.display_name, guild.name, guild.member_count, av)
+                        dosya = discord.File(io.BytesIO(gif), filename="hosgeldin.gif")
+                    except Exception as ex:
+                        print(f"Hoş geldin GIF'i hazırlanamadı: {ex!r}")
                 try:
-                    await kanal.send(hosgeldin_metni(h["mesaj"], uye), allowed_mentions=discord.AllowedMentions(users=[uye]))
+                    await kanal.send(hosgeldin_metni(h["mesaj"], uye), file=dosya, allowed_mentions=discord.AllowedMentions(users=[uye]))
                 except discord.HTTPException:
                     pass
 
@@ -34165,9 +34234,8 @@ from discord.ext import commands
 DOSYA = "veri_v55.json"
 TR = datetime.timezone(datetime.timedelta(hours=3))
 DURUM = {"kirli": False}
-veri = {"toksik": {}, "haber": {"guild": [], "gun": ""}, "quiz": {}, "quizkul": {}}
+veri = {"toksik": {}, "haber": {"guild": [], "gun": ""}}
 HABER_RSS = "https://feeds.bbci.co.uk/turkce/rss.xml"
-QUIZ_ODUL, QUIZ_GUNLUK = 800, 3
 HAKARET = ["aptal", "salak", "gerizekalı", "gerzek", "dangalak", "ahmak", "embesil", "defol", "geber", "şerefsiz", "pislik", "çöp insan"]
 son_uyari = {}
 son_ozet = {}
@@ -34317,66 +34385,6 @@ async def dongu(bot):
         await asyncio.sleep(300)
 
 
-# ======================================================================= AI quiz
-KONULAR = ["genel kültür", "bilim", "tarih", "coğrafya", "teknoloji", "spor", "müzik", "edebiyat"]
-
-
-async def quiz_uret(konu):
-    anahtar = f"{bugun()}|{konu}"
-    q = veri["quiz"].get(anahtar)
-    if q:
-        return q
-    metin, hata = await ai(f"Konu: {konu}. Bir çoktan seçmeli soru üret.",
-                           'Sadece şu JSON biçiminde yanıt ver, başka hiçbir şey yazma: {"soru":"...","secenekler":["A","B","C","D"],"dogru":0}. '
-                           "Türkçe, tek doğru cevaplı, kesin ve doğrulanabilir bilgi içeren bir soru yaz. dogru, secenekler listesindeki 0-3 indeksi.")
-    if not metin:
-        return None
-    try:
-        t = metin.strip().strip("`")
-        t = t[t.index("{"):t.rindex("}") + 1]
-        q = json.loads(t)
-        if len(q["secenekler"]) != 4 or int(q["dogru"]) not in range(4) or not q["soru"]:
-            return None
-        q["dogru"] = int(q["dogru"])
-    except (ValueError, KeyError, TypeError):
-        return None
-    for k in [x for x in veri["quiz"] if not x.startswith(bugun())]:
-        veri["quiz"].pop(k, None)
-    veri["quiz"][anahtar] = q
-    isaretle()
-    return q
-
-
-class QuizView(discord.ui.View):
-    def __init__(self, q, konu):
-        super().__init__(timeout=300)
-        self.q, self.konu, self.cevap = q, konu, {}
-        for i, s in enumerate(q["secenekler"]):
-            b = discord.ui.Button(label=str(s)[:80], style=discord.ButtonStyle.primary, row=i // 2)
-            b.callback = self.sec(i)
-            self.add_item(b)
-
-    def sec(self, i):
-        async def cb(interaction):
-            u = interaction.user.id
-            if u in self.cevap:
-                return await interaction.response.send_message("Bu soruyu zaten cevapladın.", ephemeral=True)
-            self.cevap[u] = i
-            if i == self.q["dogru"]:
-                k = veri["quizkul"].setdefault(str(u), {"gun": "", "n": 0})
-                if k["gun"] != bugun():
-                    k["gun"], k["n"] = bugun(), 0
-                if k["n"] >= QUIZ_GUNLUK:
-                    return await interaction.response.send_message(f"✅ Doğru! (Günlük ödül sınırına ulaştın: {QUIZ_GUNLUK})", ephemeral=True)
-                k["n"] += 1
-                n = int(QUIZ_ODUL * (m("v47").carpan() if "v47" in sys.modules else 1))
-                ver(u, n)
-                isaretle()
-                return await interaction.response.send_message(f"✅ **Doğru!** +**{para(n)} 🪙**", ephemeral=True)
-            await interaction.response.send_message(f"❌ Yanlış. Doğru cevap: **{self.q['secenekler'][self.q['dogru']]}**", ephemeral=True)
-        return cb
-
-
 class V55Cog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -34478,20 +34486,6 @@ class V55Cog(commands.Cog):
             return await ctx.send("😴 Haberler şu an alınamadı, biraz sonra tekrar dene.")
         await ctx.send(embed=e)
 
-    @commands.command(name="aiquiz", aliases=["yzquiz"], usage="[konu]")
-    async def aiquiz(self, ctx, *, konu: str = ""):
-        """🧠 Yapay zeka her gün yeni sorular üretir: doğru bil, 800 🪙 kazan (günde 3 ödül)"""
-        konu = konu.lower().strip() or random.Random(bugun()).choice(KONULAR)
-        if len(konu) > 40:
-            return await ctx.send("❌ Konu en fazla 40 harf olsun.")
-        async with ctx.typing():
-            q = await quiz_uret(konu)
-        if q is None:
-            return await ctx.send("😴 Yapay zeka şu an soru üretemedi (kota/yoğunluk). Biraz sonra tekrar dene.")
-        e = discord.Embed(title=f"🧠 AI Quiz • {konu}", description=f"**{q['soru']}**", color=0xFFCC00)
-        e.set_footer(text=f"Doğru cevap: +{QUIZ_ODUL} 🪙 • Günde en çok {QUIZ_GUNLUK} ödül • Soru gün boyu herkes için aynı")
-        await ctx.send(embed=e, view=QuizView(q, konu))
-
 
 async def kur(bot, g):
     yukle()
@@ -34501,7 +34495,7 @@ async def kur(bot, g):
     ek = g.get("EK_KATEGORILER")
     if ek is not None:
         ek["🧠 AI & Güvenli ortam (v5.0)"] = [
-            "`aiquiz [konu]` AI'ın ürettiği soru  •  `haber [ac|kapat]` Günlük haber özeti  •  `kuralozet [#kanal]` Kural özeti",
+            "`haber [ac|kapat]` Günlük haber özeti  •  `kuralozet [#kanal]` Kural özeti",
             "`toksik ac|kapat|esik` Nazik toksik dil uyarısı (ceza vermez)  •  `toksikrapor` Haftalık uyarı listesi",
         ]
 '''
