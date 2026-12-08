@@ -33445,40 +33445,6 @@ async def dongu(bot):
         await asyncio.sleep(30)
 
 
-# ======================================================================= menü
-MENU = {
-    "🪙 Ekonomi": "`bakiye` `gunluk` `haftalik` `kasa` `saatlik` `ode` `loto` `ciftlik` `borsa` `kredi` `mezat` `bagis` `bahisyt`",
-    "🎮 Oyunlar": "`boss` `kesif` `duello` `wordle` `turnuva` `yilbasi` `cark` `yazitura`",
-    "🏆 Rekabet": "`lig` `klan` `sunuculigi` `basilarilar → basarilar` `vitrin` `profil` `top`",
-    "🎯 Görev & Sezon": "`gorevler` `gsezon` `referans` `yeniuye` `kampanya` `takvim`",
-    "💼 Meslek & Mağaza": "`meslek` `meslekal` `mesai` `dukkan` `gununurunu` `craft` `premium`",
-    "🤖 Yapay zeka": "`ai` `model` `aikisilik` `hafiza`",
-    "🛡️ Yönetim": "`yonetim` `yetkidenetim` `rolrapor` `olukanal` `pasifuye` `haftalikrapor` `scamkoruma` `nukekoruma` `arsiv`",
-    "⚙️ Ayarlar": "`bildirim` `yardim` `surum`",
-}
-
-
-class MenuView(discord.ui.View):
-    def __init__(self, uid):
-        super().__init__(timeout=180)
-        self.uid = uid
-        s = discord.ui.Select(placeholder="Bir kategori seç...", options=[
-            discord.SelectOption(label=a.split(" ", 1)[1], emoji=a.split(" ", 1)[0], value=a) for a in MENU])
-        s.callback = self.sec
-        self.add_item(s)
-
-    async def interaction_check(self, interaction):
-        if interaction.user.id != self.uid:
-            await interaction.response.send_message("❌ Bu menü sana ait, `td!menu` yaz.", ephemeral=True)
-            return False
-        return True
-
-    async def sec(self, interaction):
-        a = interaction.data["values"][0]
-        e = discord.Embed(title=a, description=MENU[a] + "\n\nKullanım: `td!<komut>` • ayrıntı için `td!yardim`", color=0xFFCC00)
-        await interaction.response.edit_message(embed=e, view=self)
-
-
 class V53Cog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -33723,14 +33689,6 @@ class V53Cog(commands.Cog):
         satir = [f"{'🔕' if t in k else '🔔'} `{t}` — {a}: **{'KAPALI' if t in k else 'açık'}**" for t, a in BILDIRIM_TURLERI.items()]
         await ctx.send("🔔 **DM bildirimlerin**\n" + "\n".join(satir) + "\nDeğiştir: `td!bildirim <tür> ac|kapat`")
 
-    # ---------------- menü
-    @commands.command(name="menu", aliases=["menü", "anamenu"])
-    async def menu(self, ctx):
-        """📋 Butonlu/seçmeli ana menü: tüm özelliklere tek ekrandan ulaş"""
-        e = discord.Embed(title="📋 THEDLAX ana menü", color=0xFFCC00,
-                          description="Aşağıdan bir kategori seç, komutlarını gör.\n\n" + "\n".join(f"{a}" for a in MENU))
-        await ctx.send(embed=e, view=MenuView(ctx.author.id))
-
 
 async def kur(bot, g):
     yukle()
@@ -33742,7 +33700,7 @@ async def kur(bot, g):
         ek["🛡️ Klan & Sosyal (v5.0)"] = [
             "`klan [kur|katil|bagis|seviye|savas|liste]` Klan sistemi  •  `sunuculigi` Sunucular arası lig  •  `vitrin [@kişi]` Rozet vitrini",
             "`wordle [kelime]` Günlük kelime  •  `turnuva ac|katil` Eleme turnuvası  •  `takvim` Yaklaşan olaylar",
-            "`menu` Ana menü  •  `bildirim [tür] ac|kapat` DM tercihleri",
+            "`bildirim [tür] ac|kapat` DM tercihleri",
         ]
 '''
 
