@@ -453,7 +453,7 @@ async def setup_hook():
     for kayit in list(hatirlatmalar):
         hatirlatma_baslat(kayit)
     # Modülleri sırayla yükle; biri hata verirse sebebi hem konsola hem `td!modul` komutuna yazılır
-    for ad, giris in (("v15", "yukle"), ("v151", "kur"), ("v18", "kur"), ("v20", "kur"), ("v20_ai", "kur"), ("v22", "kur"), ("v23", "kur"), ("v24", "kur"), ("v25", "kur"), ("v26", "kur"), ("v28", "kur"), ("v29", "kur"), ("v30", "kur"), ("v31", "kur"), ("v32", "kur"), ("v33", "kur"), ("v34", "kur"), ("v35", "kur"), ("v36", "kur"), ("v37", "kur"), ("v38", "kur"), ("v39", "kur"), ("v40", "kur"), ("v41", "kur"), ("v42", "kur"), ("v43", "kur"), ("v44", "kur"), ("v45", "kur"), ("v46", "kur"), ("v47", "kur"), ("v48", "kur"), ("v49", "kur"), ("v50", "kur"), ("v51", "kur"), ("v52", "kur"), ("v53", "kur"), ("v54", "kur"), ("v21_slash", "kur")):
+    for ad, giris in (("v15", "yukle"), ("v151", "kur"), ("v18", "kur"), ("v20", "kur"), ("v20_ai", "kur"), ("v22", "kur"), ("v23", "kur"), ("v24", "kur"), ("v25", "kur"), ("v26", "kur"), ("v28", "kur"), ("v29", "kur"), ("v30", "kur"), ("v31", "kur"), ("v32", "kur"), ("v33", "kur"), ("v34", "kur"), ("v35", "kur"), ("v36", "kur"), ("v37", "kur"), ("v38", "kur"), ("v39", "kur"), ("v40", "kur"), ("v41", "kur"), ("v42", "kur"), ("v43", "kur"), ("v44", "kur"), ("v45", "kur"), ("v46", "kur"), ("v47", "kur"), ("v48", "kur"), ("v49", "kur"), ("v50", "kur"), ("v51", "kur"), ("v52", "kur"), ("v53", "kur"), ("v54", "kur"), ("v55", "kur"), ("v21_slash", "kur")):
         try:
             modul = importlib.import_module(ad)
             await getattr(modul, giris)(bot, globals())
@@ -477,7 +477,7 @@ bot.setup_hook = setup_hook
 async def modul(ctx):
     """Hangi modüllerin yüklendiğini göster (yetkili)"""
     satirlar = []
-    for ad in ("v15", "v151", "v18", "v20", "v20_ai", "v22", "v23", "v24", "v25", "v26", "v28", "v29", "v30", "v31", "v32", "v33", "v34", "v35", "v36", "v37", "v38", "v39", "v40", "v41", "v42", "v43", "v44", "v45", "v46", "v47", "v48", "v49", "v50", "v51", "v52", "v53", "v54", "v21_slash"):
+    for ad in ("v15", "v151", "v18", "v20", "v20_ai", "v22", "v23", "v24", "v25", "v26", "v28", "v29", "v30", "v31", "v32", "v33", "v34", "v35", "v36", "v37", "v38", "v39", "v40", "v41", "v42", "v43", "v44", "v45", "v46", "v47", "v48", "v49", "v50", "v51", "v52", "v53", "v54", "v55", "v21_slash"):
         satirlar.append(f"`{ad}`: {MODUL_DURUM.get(ad, '⏳ denenmedi')}")
     kontrol = ", ".join(f"{k} {'✅' if bot.get_command(k) else '❌'}" for k in ("premium", "ciz", "satinal", "ogret"))
     await ctx.send(f"📦 **Modüller** (v{SURUM})\n" + "\n".join(satirlar) + f"\nKomut kontrolü: {kontrol}")
@@ -34140,6 +34140,369 @@ async def kur(bot, g):
         ek["🃏 Kart, Emlak, Şirket (v5.0)"] = [
             "`kartpaketi [adet]` Kart paketi aç  •  `kartlarim [set]` Koleksiyon  •  `kartsat [fazla|id]` Fazlaları sat  •  `pazar` Oyuncu pazarı",
             "`emlak [al|topla|sat]` Pasif kira geliri  •  `sirket [kur|katil|yatir|cek|ayril]` Ortaklık, günlük kâr",
+        ]
+'''
+
+
+MODUL_KAYNAK["v55"] = r'''# -*- coding: utf-8 -*-
+"""
+THEDLAX BOT v5.0 - Toksiklik uyarısı (ceza vermez), yapay zeka özellikleri: kural özeti, günlük haber özeti, AI quiz.
+AI çağrıları v37.gemini_metin üzerinden; kota bittiğinde nazik hata verir, komutlar çökmez. Veri: veri_v55.json
+"""
+import os
+import sys
+import json
+import time
+import random
+import asyncio
+import datetime
+import urllib.request
+import xml.etree.ElementTree as ET
+
+import discord
+from discord.ext import commands
+
+DOSYA = "veri_v55.json"
+TR = datetime.timezone(datetime.timedelta(hours=3))
+DURUM = {"kirli": False}
+veri = {"toksik": {}, "haber": {"guild": [], "gun": ""}, "quiz": {}, "quizkul": {}}
+HABER_RSS = "https://feeds.bbci.co.uk/turkce/rss.xml"
+QUIZ_ODUL, QUIZ_GUNLUK = 800, 3
+HAKARET = ["aptal", "salak", "gerizekalı", "gerzek", "dangalak", "ahmak", "embesil", "defol", "geber", "şerefsiz", "pislik", "çöp insan"]
+son_uyari = {}
+son_ozet = {}
+
+
+def m(ad):
+    return sys.modules[ad]
+
+
+def para(n):
+    return f"{int(n):,}".replace(",", ".")
+
+
+def bugun():
+    return datetime.datetime.now(TR).strftime("%Y-%m-%d")
+
+
+def hafta():
+    t = datetime.datetime.now(TR).isocalendar()
+    return f"{t[0]}-W{t[1]:02d}"
+
+
+def isaretle():
+    DURUM["kirli"] = True
+
+
+def ver(uid, n):
+    m("v15").eko_ekle(0, int(uid), int(n))
+    m("v15").isaretle()
+
+
+def yukle():
+    try:
+        with open(DOSYA, "r", encoding="utf-8") as f:
+            v = json.load(f)
+        for k in veri:
+            if type(v.get(k)) is type(veri[k]):
+                veri[k] = v[k]
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError) as e:
+        print(f"v55 verisi okunamadı: {e!r}")
+
+
+def kaydet():
+    try:
+        gecici = DOSYA + ".tmp"
+        with open(gecici, "w", encoding="utf-8") as f:
+            json.dump(veri, f, ensure_ascii=False)
+        os.replace(gecici, DOSYA)
+        DURUM["kirli"] = False
+    except OSError as e:
+        print(f"v55 verisi kaydedilemedi: {e!r}")
+
+
+async def kaydet_dongusu():
+    while True:
+        await asyncio.sleep(60)
+        if DURUM["kirli"]:
+            kaydet()
+
+
+async def ai(istem, sistem):
+    """(metin, hata) döner; hata None ise metin geçerli."""
+    try:
+        mod = m("v37")
+        return await asyncio.to_thread(mod.gemini_metin, istem, sistem, mod.anahtar_sec(False))
+    except Exception as e:
+        return None, type(e).__name__
+
+
+# ======================================================================= toksiklik
+def toksik_puan(metin):
+    ic = metin.lower()
+    p = 0
+    if any(k in ic for k in HAKARET):
+        p += 2
+    try:
+        if sys.modules["__main__"].kufur_var_mi(metin):
+            p += 2
+    except Exception:
+        pass
+    harf = [c for c in metin if c.isalpha()]
+    if len(harf) >= 12 and sum(1 for c in harf if c.isupper()) / len(harf) > 0.7:
+        p += 1
+    if metin.count("!") >= 4:
+        p += 1
+    return p
+
+
+# ======================================================================= haber
+def rss_cek():
+    r = urllib.request.Request(HABER_RSS, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(r, timeout=12) as c:
+        kok = ET.fromstring(c.read())
+    return [(i.findtext("title") or "").strip() for i in kok.iter("item")][:8]
+
+
+async def haber_metni():
+    try:
+        basliklar = await asyncio.to_thread(rss_cek)
+    except Exception as e:
+        print(f"v55 haber alınamadı: {e!r}")
+        return None
+    if not basliklar:
+        return None
+    ozet, hata = await ai("Başlıklar:\n" + "\n".join(f"- {b}" for b in basliklar),
+                          "Verilen haber başlıklarını Türkçe, tarafsız ve kısa 5 maddede özetle. Başlıkta olmayan bilgi ekleme, yorum yapma.")
+    return (ozet.strip() if ozet else "\n".join(f"▸ {b}" for b in basliklar[:6]))[:3800]
+
+
+async def haber_embed():
+    t = await haber_metni()
+    if t is None:
+        return None
+    e = discord.Embed(title="📰 Günün haber özeti", description=t, color=0xFFCC00)
+    e.set_footer(text="Kaynak: BBC Türkçe • td!haber")
+    return e
+
+
+async def dongu(bot):
+    await bot.wait_until_ready()
+    while True:
+        try:
+            z = datetime.datetime.now(TR)
+            h = veri["haber"]
+            if z.hour >= 9 and h["gun"] != bugun():
+                h["gun"] = bugun()
+                isaretle()
+                kaydet()
+                if h["guild"]:
+                    e = await haber_embed()
+                    if e is not None:
+                        for gid in list(h["guild"]):
+                            g = bot.get_guild(int(gid))
+                            ch = m("v41").kanal_sec(g) if g else None
+                            if ch is not None:
+                                try:
+                                    await ch.send(embed=e)
+                                except discord.HTTPException:
+                                    pass
+                            await asyncio.sleep(1)
+        except asyncio.CancelledError:
+            raise
+        except Exception as ex:
+            print(f"v55 döngü hatası: {ex!r}")
+        await asyncio.sleep(300)
+
+
+# ======================================================================= AI quiz
+KONULAR = ["genel kültür", "bilim", "tarih", "coğrafya", "teknoloji", "spor", "müzik", "edebiyat"]
+
+
+async def quiz_uret(konu):
+    anahtar = f"{bugun()}|{konu}"
+    q = veri["quiz"].get(anahtar)
+    if q:
+        return q
+    metin, hata = await ai(f"Konu: {konu}. Bir çoktan seçmeli soru üret.",
+                           'Sadece şu JSON biçiminde yanıt ver, başka hiçbir şey yazma: {"soru":"...","secenekler":["A","B","C","D"],"dogru":0}. '
+                           "Türkçe, tek doğru cevaplı, kesin ve doğrulanabilir bilgi içeren bir soru yaz. dogru, secenekler listesindeki 0-3 indeksi.")
+    if not metin:
+        return None
+    try:
+        t = metin.strip().strip("`")
+        t = t[t.index("{"):t.rindex("}") + 1]
+        q = json.loads(t)
+        if len(q["secenekler"]) != 4 or int(q["dogru"]) not in range(4) or not q["soru"]:
+            return None
+        q["dogru"] = int(q["dogru"])
+    except (ValueError, KeyError, TypeError):
+        return None
+    for k in [x for x in veri["quiz"] if not x.startswith(bugun())]:
+        veri["quiz"].pop(k, None)
+    veri["quiz"][anahtar] = q
+    isaretle()
+    return q
+
+
+class QuizView(discord.ui.View):
+    def __init__(self, q, konu):
+        super().__init__(timeout=300)
+        self.q, self.konu, self.cevap = q, konu, {}
+        for i, s in enumerate(q["secenekler"]):
+            b = discord.ui.Button(label=str(s)[:80], style=discord.ButtonStyle.primary, row=i // 2)
+            b.callback = self.sec(i)
+            self.add_item(b)
+
+    def sec(self, i):
+        async def cb(interaction):
+            u = interaction.user.id
+            if u in self.cevap:
+                return await interaction.response.send_message("Bu soruyu zaten cevapladın.", ephemeral=True)
+            self.cevap[u] = i
+            if i == self.q["dogru"]:
+                k = veri["quizkul"].setdefault(str(u), {"gun": "", "n": 0})
+                if k["gun"] != bugun():
+                    k["gun"], k["n"] = bugun(), 0
+                if k["n"] >= QUIZ_GUNLUK:
+                    return await interaction.response.send_message(f"✅ Doğru! (Günlük ödül sınırına ulaştın: {QUIZ_GUNLUK})", ephemeral=True)
+                k["n"] += 1
+                n = int(QUIZ_ODUL * (m("v47").carpan() if "v47" in sys.modules else 1))
+                ver(u, n)
+                isaretle()
+                return await interaction.response.send_message(f"✅ **Doğru!** +**{para(n)} 🪙**", ephemeral=True)
+            await interaction.response.send_message(f"❌ Yanlış. Doğru cevap: **{self.q['secenekler'][self.q['dogru']]}**", ephemeral=True)
+        return cb
+
+
+class V55Cog(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+
+    @commands.Cog.listener()
+    async def on_message(self, mesaj):
+        if mesaj.author.bot or mesaj.guild is None or not mesaj.content:
+            return
+        t = veri["toksik"].get(str(mesaj.guild.id))
+        if not t or not t["ac"]:
+            return
+        if toksik_puan(mesaj.content) < t["esik"]:
+            return
+        w = t["hafta"]
+        if w.get("_h") != hafta():
+            w.clear()
+            w["_h"] = hafta()
+        w[str(mesaj.author.id)] = w.get(str(mesaj.author.id), 0) + 1
+        isaretle()
+        if time.time() - son_uyari.get(mesaj.author.id, 0) > 300:
+            son_uyari[mesaj.author.id] = time.time()
+            try:
+                await mesaj.reply("🕊️ Sakin kalalım, herkes için saygılı bir ortam olsun. (Bu sadece bir hatırlatma, ceza değil.)", mention_author=False, delete_after=15)
+            except discord.HTTPException:
+                pass
+
+    @commands.command(name="toksik", usage="ac|kapat|esik <1-4>")
+    @commands.guild_only()
+    @commands.has_permissions(manage_guild=True)
+    async def toksik(self, ctx, islem: str = "", sayi: int = 2):
+        """🕊️ Toksik dil uyarısı: hakaret/küfür/BAĞIRMA tespit edince nazik hatırlatma yapar (silmez, ceza vermez)"""
+        t = veri["toksik"].setdefault(str(ctx.guild.id), {"ac": False, "esik": 2, "hafta": {}})
+        if islem.lower() == "ac":
+            t["ac"] = True
+        elif islem.lower() in ("kapat", "kapa"):
+            t["ac"] = False
+        elif islem.lower() == "esik":
+            t["esik"] = max(1, min(4, sayi))
+        isaretle()
+        await ctx.send(f"🕊️ Toksik dil uyarısı: **{'AÇIK' if t['ac'] else 'KAPALI'}** • Hassasiyet eşiği: {t['esik']} (1 çok hassas, 4 az) • `td!toksikrapor`")
+
+    @commands.command(name="toksikrapor")
+    @commands.guild_only()
+    @commands.has_permissions(manage_guild=True)
+    async def toksikrapor(self, ctx):
+        """📋 Bu hafta en çok uyarı alan üyeler"""
+        t = veri["toksik"].get(str(ctx.guild.id))
+        w = {k: v for k, v in (t["hafta"].items() if t else []) if k != "_h"}
+        if not w:
+            return await ctx.send("📋 Bu hafta uyarı yok. 🕊️")
+        top = sorted(w.items(), key=lambda x: -x[1])[:10]
+        await ctx.send("📋 **Bu hafta toksik dil uyarıları**\n" + "\n".join(f"{i + 1}. <@{u}> — {n}" for i, (u, n) in enumerate(top)), allowed_mentions=discord.AllowedMentions.none())
+
+    @commands.command(name="kuralozet", aliases=["kuralozeti"], usage="[#kanal]")
+    @commands.guild_only()
+    async def kuralozet(self, ctx, kanal: discord.TextChannel = None):
+        """📜 Kural kanalını yapay zekayla 5 maddede özetler"""
+        if time.time() - son_ozet.get(ctx.guild.id, 0) < 60:
+            return await ctx.send("⏳ Dakikada bir kez kullanılabilir.")
+        kanal = kanal or next((c for c in ctx.guild.text_channels if "kural" in c.name.lower()), None)
+        if kanal is None:
+            return await ctx.send("❌ Kural kanalı bulunamadı. `td!kuralozet #kanal` yaz.")
+        if not kanal.permissions_for(ctx.guild.me).read_message_history or not kanal.permissions_for(ctx.author).read_messages:
+            return await ctx.send("❌ O kanalı okuyamıyorum ya da sen göremiyorsun.")
+        son_ozet[ctx.guild.id] = time.time()
+        parca = []
+        async for x in kanal.history(limit=15, oldest_first=True):
+            if x.clean_content:
+                parca.append(x.clean_content)
+            for e in x.embeds:
+                parca.append(f"{e.title or ''} {e.description or ''}")
+        metin = "\n".join(parca).strip()[:4000]
+        if not metin:
+            return await ctx.send("❌ Kanalda okunacak metin yok.")
+        async with ctx.typing():
+            ozet, hata = await ai(metin, "Aşağıdaki sunucu kurallarını Türkçe, en fazla 5 kısa madde halinde özetle. Metinde olmayan kural ekleme.")
+        if not ozet:
+            return await ctx.send("😴 Yapay zeka şu an yanıt vermiyor (kota/yoğunluk). Kuralları doğrudan buradan okuyabilirsin: " + kanal.mention)
+        await ctx.send(embed=discord.Embed(title=f"📜 {ctx.guild.name} kuralları (özet)", description=ozet.strip()[:3800], color=0xFFCC00))
+
+    @commands.command(name="haber", aliases=["haberler", "haberozeti"], usage="[ac|kapat]")
+    @commands.guild_only()
+    async def haber(self, ctx, islem: str = ""):
+        """📰 Günün haber özeti (BBC Türkçe başlıkları, yapay zeka özeti). Yönetici `ac` ile her sabah 09:00'da paylaştırır"""
+        gid = str(ctx.guild.id)
+        if islem.lower() in ("ac", "kapat"):
+            if not ctx.author.guild_permissions.manage_guild:
+                return await ctx.send("❌ Bunu sunucu yöneticisi ayarlar.")
+            g = veri["haber"]["guild"]
+            if islem.lower() == "ac" and gid not in g:
+                g.append(gid)
+            elif islem.lower() == "kapat" and gid in g:
+                g.remove(gid)
+            isaretle()
+            return await ctx.send(f"📰 Her sabah haber özeti: **{'AÇIK' if gid in g else 'KAPALI'}**")
+        async with ctx.typing():
+            e = await haber_embed()
+        if e is None:
+            return await ctx.send("😴 Haberler şu an alınamadı, biraz sonra tekrar dene.")
+        await ctx.send(embed=e)
+
+    @commands.command(name="aiquiz", aliases=["yzquiz"], usage="[konu]")
+    async def aiquiz(self, ctx, *, konu: str = ""):
+        """🧠 Yapay zeka her gün yeni sorular üretir: doğru bil, 800 🪙 kazan (günde 3 ödül)"""
+        konu = konu.lower().strip() or random.Random(bugun()).choice(KONULAR)
+        if len(konu) > 40:
+            return await ctx.send("❌ Konu en fazla 40 harf olsun.")
+        async with ctx.typing():
+            q = await quiz_uret(konu)
+        if q is None:
+            return await ctx.send("😴 Yapay zeka şu an soru üretemedi (kota/yoğunluk). Biraz sonra tekrar dene.")
+        e = discord.Embed(title=f"🧠 AI Quiz • {konu}", description=f"**{q['soru']}**", color=0xFFCC00)
+        e.set_footer(text=f"Doğru cevap: +{QUIZ_ODUL} 🪙 • Günde en çok {QUIZ_GUNLUK} ödül • Soru gün boyu herkes için aynı")
+        await ctx.send(embed=e, view=QuizView(q, konu))
+
+
+async def kur(bot, g):
+    yukle()
+    await bot.add_cog(V55Cog(bot))
+    bot._v55_kayit = asyncio.create_task(kaydet_dongusu())
+    bot._v55_dongu = asyncio.create_task(dongu(bot))
+    ek = g.get("EK_KATEGORILER")
+    if ek is not None:
+        ek["🧠 AI & Güvenli ortam (v5.0)"] = [
+            "`aiquiz [konu]` AI'ın ürettiği soru  •  `haber [ac|kapat]` Günlük haber özeti  •  `kuralozet [#kanal]` Kural özeti",
+            "`toksik ac|kapat|esik` Nazik toksik dil uyarısı (ceza vermez)  •  `toksikrapor` Haftalık uyarı listesi",
         ]
 '''
 
