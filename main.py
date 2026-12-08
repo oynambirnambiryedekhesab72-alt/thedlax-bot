@@ -17550,7 +17550,7 @@ NO_PING = discord.AllowedMentions.none()
 
 # (slash adı, açıklama, komutlar)
 KATEGORILER = [
-    ("muzik", "🎵 Müzik (🔧 bakımda): çal, durdur, geç, kuyruk, ses, döngü...",
+    ("muzik", "🎵 Müzik: çal, durdur, geç, kuyruk, ses, döngü...",
      ["cal", "durdur", "devam", "gec", "dur", "kuyruk", "simdi", "ses", "dongu", "karistir", "kuyrukcikar",
       "muzikdurum"]),
     ("ekonomi", "💰 Ekonomi: bakiye, günlük, çalış, market, banka, kumar...",
