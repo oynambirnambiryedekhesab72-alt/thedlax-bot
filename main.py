@@ -5743,6 +5743,51 @@ def _soundcloud(sorgu):
     return sec
 
 
+AUDIUS = "https://api.audius.co/v1"
+
+
+def _audius_json(yol):
+    import urllib.parse
+    ayirac = "&" if "?" in yol else "?"
+    req = urllib.request.Request(f"{AUDIUS}{yol}{ayirac}app_name=thedlaxbot", headers={"User-Agent": "thedlaxbot/5"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.loads(r.read().decode("utf-8", "replace"))
+
+
+def _audius_bilgi(t):
+    kapak = (t.get("artwork") or {})
+    return {
+        "baslik": f"{t.get('title') or 'Bilinmeyen'} - {(t.get('user') or {}).get('name') or ''}".strip(" -"),
+        "sayfa": "https://audius.co" + (t.get("permalink") or ""),
+        "sure": t.get("duration") or 0,
+        "canli": False,
+        "kucuk": kapak.get("480x480") or kapak.get("150x150"),
+        "stream": f"{AUDIUS}/tracks/{t['id']}/stream?app_name=thedlaxbot",
+        "basliklar": {},
+    }
+
+
+def _audius(sorgu):
+    """Audius'ta arar (YouTube/SoundCloud hosting IP'sini engelliyor, Audius engellemiyor)."""
+    import urllib.parse
+    d = _audius_json("/tracks/search?limit=8&query=" + urllib.parse.quote(sorgu))
+    liste = [t for t in (d.get("data") or []) if t.get("id") and not t.get("is_delete") and t.get("is_streamable", True)]
+    if not liste:
+        raise ValueError("Audius'ta sonuç yok")
+    liste.sort(key=lambda t: -(t.get("play_count") or 0))
+    iyi = [t for t in liste if (t.get("duration") or 0) >= 60] or liste
+    return _audius_bilgi(iyi[0])
+
+
+def _audius_link(url):
+    import urllib.parse
+    d = _audius_json("/resolve?url=" + urllib.parse.quote(url, safe=""))
+    t = d.get("data")
+    if not t or not t.get("id"):
+        raise ValueError("Audius linki çözülemedi")
+    return _audius_bilgi(t)
+
+
 DENO_DENENDI = [False]
 
 
@@ -5770,6 +5815,13 @@ def _cozumle_ic(sorgu):
             print(f"Deno otomatik kurulamadı: {e!r}")
     link = bool(re.match(r"https?://", sorgu))
     b = None
+    if link and "audius.co" in sorgu:
+        return _audius_link(sorgu)
+    if not link:
+        try:
+            return _audius(sorgu)
+        except Exception as e:
+            print(f"Audius araması başarısız: {str(e)[:150]}")
     if link:
         if "soundcloud.com" in sorgu:
             b = _bilgi_al(sorgu, _ydl_ayar())
@@ -5781,7 +5833,7 @@ def _cozumle_ic(sorgu):
         except Exception as e:
             print(f"SoundCloud araması başarısız, YouTube deneniyor: {str(e)[:200]}")
             if not os.path.exists("cookies.txt") and not os.getenv("YT_PROXY", "").strip():
-                raise RuntimeError(f"SoundCloud'da bulunamadı ({str(e)[:100]}). Başka bir isim dene.")
+                raise RuntimeError("Bu isimle şarkı bulunamadı (kaynak: Audius). Başka bir isim dene.")
             try:
                 b = _youtube(f"ytsearch1:{sorgu}")
             except Exception as e2:
@@ -6403,7 +6455,7 @@ class V151(commands.Cog):
         async def isin():
             t0 = time.perf_counter()
             try:
-                await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(_MUZIK_HAVUZ, _soundcloud, "test"), 150)
+                await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(_MUZIK_HAVUZ, _audius, "test"), 150)
                 print(f"Müzik ısınma tamam: {time.perf_counter() - t0:.1f} sn")
             except Exception as e:
                 print(f"Müzik ısınma başarısız: {str(e)[:200]}")
