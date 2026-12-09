@@ -11819,7 +11819,9 @@ Yüklenmemiş emojiler olduğu gibi kalır, yani hiçbir şey bozulmaz.
 
 Komutlar:  emojidurum  (hangi emojiler yüklü?)   emojiyenile  (yeni yüklediklerini hemen al)
 """
+import os
 import re
+import json
 import asyncio
 
 import discord
@@ -11855,6 +11857,12 @@ EMOJI_HARITA = {
 
 DURUM = {"var": {}, "regex": None, "harita": {}, "yamali": False}
 MISSING = discord.utils.MISSING
+GIF_KLASOR = os.path.abspath("emoji_gif")
+try:
+    with open(os.path.join(GIF_KLASOR, "harita.json"), "r", encoding="utf-8") as _f:
+        EMOJI_HARITA.update(json.load(_f))      # botla gelen ek animasyonlu emojiler (emoji_gif klasörü)
+except Exception as _e:
+    print(f"Ek emoji haritası okunamadı: {_e!r}")
 
 
 def yenile_regex():
@@ -11971,6 +11979,34 @@ class EmojiSistemi(commands.Cog):
         yenile_regex()
         return len(DURUM["var"])
 
+    async def eksik_yukle(self, en_cok=40):
+        """emoji_gif klasöründeki GIF'lerden Discord'a yüklenmemiş olanları uygulama emojisi olarak yükler."""
+        try:
+            dosyalar = sorted(f for f in os.listdir(GIF_KLASOR) if f.endswith(".gif"))
+        except OSError:
+            return 0
+        yuklenen = 0
+        for f in dosyalar:
+            ad = f[:-4]
+            if ad in DURUM["var"] or yuklenen >= en_cok:
+                continue
+            try:
+                with open(os.path.join(GIF_KLASOR, f), "rb") as fh:
+                    veri = fh.read()
+                await self.bot.create_application_emoji(name=ad, image=veri)
+                yuklenen += 1
+            except discord.HTTPException as e:
+                print(f"Emoji yüklenemedi ({ad}): {str(e)[:120]}")
+                if getattr(e, "status", 0) == 429:
+                    break
+            except Exception as e:
+                print(f"Emoji yüklenemedi ({ad}): {e!r}")
+                break
+            await asyncio.sleep(3)
+        if yuklenen:
+            print(f"Emoji sistemi: {yuklenen} yeni emoji yüklendi.")
+        return yuklenen
+
     async def dongu(self):
         await self.bot.wait_until_ready()
         while not self.bot.is_closed():
@@ -11978,6 +12014,9 @@ class EmojiSistemi(commands.Cog):
                 n = await self.yenile()
                 if n >= 0:
                     print(f"Emoji sistemi: {n} animasyonlu emoji bulundu.")
+                    if await self.eksik_yukle() > 0:
+                        n = await self.yenile()
+                        print(f"Emoji sistemi: yükleme sonrası {n} animasyonlu emoji.")
             except asyncio.CancelledError:
                 raise
             except Exception as e:
