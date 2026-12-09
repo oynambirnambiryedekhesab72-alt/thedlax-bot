@@ -11979,7 +11979,7 @@ class EmojiSistemi(commands.Cog):
         yenile_regex()
         return len(DURUM["var"])
 
-    async def eksik_yukle(self, en_cok=40):
+    async def eksik_yukle(self, en_cok=130):
         """emoji_gif klasöründeki GIF'lerden Discord'a yüklenmemiş olanları uygulama emojisi olarak yükler."""
         try:
             dosyalar = sorted(f for f in os.listdir(GIF_KLASOR) if f.endswith(".gif"))
