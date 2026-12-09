@@ -49,8 +49,9 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-SURUM = "5.0.0-dev"
+SURUM = "5.0.0"
 DEGISIKLIKLER = (
+    "**v5.0.0**: • ⚔️ Boss, keşif, lig ve 50 başarım • 💹 Borsa, çiftlik, kredi, loto, servet vergisi, `td!ekonomipanel` • 🔨 Mezat, craft, bağış, günün ürünü • 🏰 Klan, wordle, turnuva, sunucu ligi, vitrin, takvim • 🃏 Kart koleksiyonu, oyuncu pazarı, emlak, şirket • 💼 73 meslek • 🎵 Müzik geri geldi (Audius) • ✨ 110+ yeni animasyonlu emoji • 🛡️ Scam/nuke koruma, güven puanı • 🎄 Yılbaşı etkinlikleri ve 20 Aralık %50 indirim • 🎨 Yeni sarı-siyah tema\n"
     "**v4.9.1**: • 🔁 **X Coin ile Al** butonu artık her satın alımda: PREMIUM, 🛒 dükkan (`td!dukkanal`), rol marketi (`td!satinal`) ve alet geliştirme (`td!gelistir`) • fiyat otomatik hesaplanır (1 🪙 = 1,6 X Coin), hata olursa ödeme iade edilir • 🤖 yapay zeka cevaplarının altındaki butonlar artık kalıcı: süre dolunca kalkmaz, bot yeniden başlasa da son 400 cevapta çalışır\n"
     "**v4.9.0**: • 🔁 X-Coin köprüsü: `td!premiumsatinal` ekranında **X Coin ile Al** butonu (1 🪙 = 1,6 X Coin, günlük limitli, hata olursa otomatik iade)\n"
     "**v4.8.0**: • 🤖 Dlax yapay zeka modelleri (`td!model`): plana göre 1-13 model, güç ve hız puanları • 👍 👎 🔄 🔊 butonları her yapay zeka cevabının altında • model seçme menüsü\n"
@@ -453,7 +454,7 @@ async def setup_hook():
     for kayit in list(hatirlatmalar):
         hatirlatma_baslat(kayit)
     # Modülleri sırayla yükle; biri hata verirse sebebi hem konsola hem `td!modul` komutuna yazılır
-    for ad, giris in (("v15", "yukle"), ("v151", "kur"), ("v18", "kur"), ("v20", "kur"), ("v20_ai", "kur"), ("v22", "kur"), ("v23", "kur"), ("v24", "kur"), ("v25", "kur"), ("v26", "kur"), ("v28", "kur"), ("v29", "kur"), ("v30", "kur"), ("v31", "kur"), ("v32", "kur"), ("v33", "kur"), ("v34", "kur"), ("v35", "kur"), ("v36", "kur"), ("v37", "kur"), ("v38", "kur"), ("v39", "kur"), ("v40", "kur"), ("v41", "kur"), ("v42", "kur"), ("v43", "kur"), ("v44", "kur"), ("v45", "kur"), ("v46", "kur"), ("v47", "kur"), ("v48", "kur"), ("v49", "kur"), ("v50", "kur"), ("v51", "kur"), ("v52", "kur"), ("v53", "kur"), ("v54", "kur"), ("v55", "kur"), ("v21_slash", "kur")):
+    for ad, giris in (("v15", "yukle"), ("v151", "kur"), ("v18", "kur"), ("v20", "kur"), ("v20_ai", "kur"), ("v22", "kur"), ("v23", "kur"), ("v24", "kur"), ("v25", "kur"), ("v26", "kur"), ("v28", "kur"), ("v29", "kur"), ("v30", "kur"), ("v31", "kur"), ("v32", "kur"), ("v33", "kur"), ("v34", "kur"), ("v35", "kur"), ("v36", "kur"), ("v37", "kur"), ("v38", "kur"), ("v39", "kur"), ("v40", "kur"), ("v41", "kur"), ("v42", "kur"), ("v43", "kur"), ("v44", "kur"), ("v45", "kur"), ("v46", "kur"), ("v47", "kur"), ("v48", "kur"), ("v49", "kur"), ("v50", "kur"), ("v51", "kur"), ("v52", "kur"), ("v53", "kur"), ("v54", "kur"), ("v55", "kur"), ("v56", "kur"), ("v21_slash", "kur")):
         try:
             modul = importlib.import_module(ad)
             await getattr(modul, giris)(bot, globals())
@@ -477,7 +478,7 @@ bot.setup_hook = setup_hook
 async def modul(ctx):
     """Hangi modüllerin yüklendiğini göster (yetkili)"""
     satirlar = []
-    for ad in ("v15", "v151", "v18", "v20", "v20_ai", "v22", "v23", "v24", "v25", "v26", "v28", "v29", "v30", "v31", "v32", "v33", "v34", "v35", "v36", "v37", "v38", "v39", "v40", "v41", "v42", "v43", "v44", "v45", "v46", "v47", "v48", "v49", "v50", "v51", "v52", "v53", "v54", "v55", "v21_slash"):
+    for ad in ("v15", "v151", "v18", "v20", "v20_ai", "v22", "v23", "v24", "v25", "v26", "v28", "v29", "v30", "v31", "v32", "v33", "v34", "v35", "v36", "v37", "v38", "v39", "v40", "v41", "v42", "v43", "v44", "v45", "v46", "v47", "v48", "v49", "v50", "v51", "v52", "v53", "v54", "v55", "v56", "v21_slash"):
         satirlar.append(f"`{ad}`: {MODUL_DURUM.get(ad, '⏳ denenmedi')}")
     kontrol = ", ".join(f"{k} {'✅' if bot.get_command(k) else '❌'}" for k in ("premium", "ciz", "satinal", "ogret"))
     await ctx.send(f"📦 **Modüller** (v{SURUM})\n" + "\n".join(satirlar) + f"\nKomut kontrolü: {kontrol}")
@@ -14175,6 +14176,10 @@ class V33(commands.Cog):
         simdi = G.get("SURUM")
         eski = veri.get("son_surum")
         if not simdi or eski == simdi:
+            return
+        if simdi == "5.0.0":                      # v5.0 için özel duyuru (v56) gidiyor, bu otomatik mesaj tekrar etmesin
+            veri["son_surum"] = simdi
+            kaydet()
             return
         veri["son_surum"] = simdi
         kaydet()
@@ -34717,6 +34722,249 @@ async def kur(bot, g):
             "`haber [ac|kapat]` Günlük haber özeti  •  `kuralozet [#kanal]` Kural özeti",
             "`toksik ac|kapat|esik` Nazik toksik dil uyarısı (ceza vermez)  •  `toksikrapor` Haftalık uyarı listesi",
         ]
+'''
+
+
+MODUL_KAYNAK["v56"] = r'''# -*- coding: utf-8 -*-
+"""
+THEDLAX BOT v5.0 - Sürüm duyurusu + "ilk 8 kişi 50.000 Dlax Coin kapsın" ödülü.
+Duyuru botun bulunduğu TÜM sunucuların sohbet kanalına (otomatik seçilir) bir kez gider, butonu ilk basan 8 kişi
+(tüm sunucular toplamı) ödülü alır. Yarıda kalırsa bot açılınca kalan sunuculara devam eder. Veri: veri_v56.json
+"""
+import os
+import sys
+import json
+import time
+import asyncio
+
+import discord
+from discord.ext import commands
+
+DOSYA = "veri_v56.json"
+DURUM = {"kirli": False, "gonderiyor": False}
+veri = {"gonderilen": {}, "tamam": False, "kazananlar": [], "bitti_duzenlendi": False}
+KILIT = asyncio.Lock()
+
+ODUL = 50_000
+KONTENJAN = 8
+MIN_HESAP_GUN = 7
+GONDER_ARA = 1.3
+NO_PING = discord.AllowedMentions.none()
+
+
+def m(ad):
+    return sys.modules[ad]
+
+
+def para(n):
+    return f"{int(n):,}".replace(",", ".")
+
+
+def yukle():
+    try:
+        with open(DOSYA, "r", encoding="utf-8") as f:
+            v = json.load(f)
+        for k in veri:
+            if type(v.get(k)) is type(veri[k]):
+                veri[k] = v[k]
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError) as e:
+        print(f"v56 verisi okunamadı: {e!r}")
+
+
+def kaydet():
+    try:
+        gecici = DOSYA + ".tmp"
+        with open(gecici, "w", encoding="utf-8") as f:
+            json.dump(veri, f, ensure_ascii=False)
+        os.replace(gecici, DOSYA)
+        DURUM["kirli"] = False
+    except OSError as e:
+        print(f"v56 verisi kaydedilemedi: {e!r}")
+
+
+def kazanan_yazi():
+    k = veri["kazananlar"]
+    if not k:
+        return "Henüz kimse kapmadı — ilk sen ol! ⚡"
+    return "\n".join(f"**{i}.** {discord.utils.escape_markdown(x['ad'])}" for i, x in enumerate(k, 1))
+
+
+def duyuru_embed(bitti=False):
+    k = len(veri["kazananlar"])
+    e = discord.Embed(color=0xFFCC00, title="🚀 THEDLAX-BOT v5.0 YAYINDA!")
+    e.description = (
+        "**Yeni sürüm geldi, bu güne kadarki en büyük güncelleme!**\n\n"
+        "⚔️ **Boss, keşif, lig, 50 başarım** • 💹 **Borsa, çiftlik, kredi, loto**\n"
+        "🔨 **Mezat, craft, bağış, günün ürünü** • 🏰 **Klan, wordle, turnuva, sunucu ligi**\n"
+        "🃏 **Kart koleksiyonu, oyuncu pazarı, emlak, şirket** • 💼 **73 meslek**\n"
+        "🎵 **Müzik geri geldi** • ✨ **110+ yeni animasyonlu emoji** • 🛡️ **Scam/nuke koruma**\n"
+        "🎄 Yılbaşı etkinlikleri ve **20 Aralık'ta %50 indirim kampanyası** yolda!\n\n"
+        "Detaylar için: `td!surum` • Tüm komutlar: `td!yardim`")
+    if bitti:
+        e.add_field(name="🏁 Ödül kampanyası bitti!", value=f"**{KONTENJAN}/{KONTENJAN}** kişi {para(ODUL)} 🪙 kaptı:\n{kazanan_yazi()}", inline=False)
+    else:
+        e.add_field(name=f"🎁 v5.0 ÖZEL: İLK {KONTENJAN} KİŞİYE {para(ODUL)} 🪙!",
+                    value=f"Aşağıdaki butona **ilk basan {KONTENJAN} kişi** (tüm sunucular toplamı) **{para(ODUL)} Dlax Coin** kazanır!\n"
+                          f"**Kapanlar ({k}/{KONTENJAN}):**\n{kazanan_yazi()}", inline=False)
+    e.set_footer(text="THEDLAX-BOT v5.0 • Hesabın en az 7 günlük olmalı")
+    return e
+
+
+class OdulView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(label="ÖDÜLÜ KAP!", emoji="🎁", style=discord.ButtonStyle.success, custom_id="v56:odul")
+    async def kap(self, interaction, button):
+        await kapma(interaction)
+
+
+async def kapma(interaction):
+    u = interaction.user
+    if u.bot:
+        return
+    async with KILIT:
+        k = veri["kazananlar"]
+        if len(k) >= KONTENJAN:
+            return await interaction.response.send_message("🏁 Ödüller bitti, ama sıradaki etkinliklere hazır ol!", ephemeral=True)
+        if any(x["uid"] == u.id for x in k):
+            return await interaction.response.send_message("🎁 Ödülü zaten aldın!", ephemeral=True)
+        gun = (discord.utils.utcnow() - u.created_at).days
+        if gun < MIN_HESAP_GUN:
+            return await interaction.response.send_message(f"🔒 Ödülü almak için hesabın en az {MIN_HESAP_GUN} günlük olmalı.", ephemeral=True)
+        k.append({"uid": u.id, "ad": u.display_name[:32], "zaman": int(time.time()), "sunucu": getattr(interaction.guild, "id", 0)})
+        sira = len(k)
+        try:
+            m("v15").eko_ekle(0, int(u.id), ODUL)
+            m("v15").isaretle()
+        except Exception as ex:
+            k.pop()
+            print(f"v56 ödül verilemedi: {ex!r}")
+            return await interaction.response.send_message("❌ Bir hata oldu, tekrar dene.", ephemeral=True)
+        kaydet()
+        bitti = sira >= KONTENJAN
+    e = duyuru_embed(bitti=bitti)
+    try:
+        await interaction.response.edit_message(embed=e, view=None if bitti else OdulView())
+    except discord.HTTPException:
+        try:
+            await interaction.response.send_message("🎉 Kazandın!", ephemeral=True)
+        except discord.HTTPException:
+            pass
+    try:
+        await interaction.followup.send(f"🎉 **{discord.utils.escape_markdown(u.display_name)}** v5.0 ödülünü kaptı! "
+                                        f"**+{para(ODUL)} 🪙** ({sira}/{KONTENJAN})", allowed_mentions=NO_PING)
+    except discord.HTTPException:
+        pass
+    try:
+        if m("v29") is not None:
+            await m("v29").sahibe_dm(interaction.client, discord.Embed(
+                title="🎁 v5.0 ödülü kapıldı", color=0xFFCC00,
+                description=f"{sira}/{KONTENJAN} • {u} (`{u.id}`) • sunucu `{getattr(interaction.guild, 'id', 0)}`"))
+    except Exception:
+        pass
+    if bitti and not veri["bitti_duzenlendi"]:
+        asyncio.create_task(tumunu_kapat(interaction.client))
+
+
+async def tumunu_kapat(bot):
+    """Kampanya bitince tüm sunuculardaki mesajlardaki butonu kaldırır."""
+    veri["bitti_duzenlendi"] = True
+    kaydet()
+    e = duyuru_embed(bitti=True)
+    for gid, (cid, mid) in list(veri["gonderilen"].items()):
+        ch = bot.get_channel(int(cid))
+        if ch is None:
+            continue
+        try:
+            await ch.get_partial_message(int(mid)).edit(embed=e, view=None)
+        except (discord.HTTPException, discord.Forbidden):
+            pass
+        await asyncio.sleep(0.7)
+
+
+def hedefler(bot):
+    try:
+        return m("v41").hedefler(bot)
+    except Exception as ex:
+        print(f"v56 hedef listesi alınamadı: {ex!r}")
+        return []
+
+
+async def gonder(bot):
+    """Duyuruyu henüz gitmediği her sunucuya gönderir (yarıda kalırsa devam eder)."""
+    if DURUM["gonderiyor"] or veri["tamam"]:
+        return 0, 0
+    DURUM["gonderiyor"] = True
+    ok = hata = 0
+    try:
+        liste = [(g, ch) for g, ch in hedefler(bot) if str(g.id) not in veri["gonderilen"]]
+        print(f"v56: v5.0 duyurusu {len(liste)} sunucuya gönderiliyor...")
+        for g, ch in liste:
+            if len(veri["kazananlar"]) >= KONTENJAN:
+                e = duyuru_embed(bitti=True)
+                view = None
+            else:
+                e = duyuru_embed()
+                view = OdulView()
+            try:
+                mesaj = await ch.send(embed=e, view=view, allowed_mentions=NO_PING)
+                veri["gonderilen"][str(g.id)] = [ch.id, mesaj.id]
+                ok += 1
+            except (discord.Forbidden, discord.HTTPException):
+                veri["gonderilen"][str(g.id)] = [0, 0]          # tekrar denenmesin
+                hata += 1
+            if (ok + hata) % 20 == 0:
+                kaydet()
+            await asyncio.sleep(GONDER_ARA)
+        veri["tamam"] = True
+        kaydet()
+        print(f"v56: duyuru bitti: {ok} gitti, {hata} gönderilemedi.")
+        try:
+            if m("v29") is not None:
+                await m("v29").sahibe_dm(bot, discord.Embed(title="🚀 v5.0 duyurusu bitti", color=0xFFCC00,
+                                                            description=f"{ok} sunucuya gitti, {hata} sunucuya gönderilemedi."))
+        except Exception:
+            pass
+    finally:
+        DURUM["gonderiyor"] = False
+    return ok, hata
+
+
+class V56Cog(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+        self.basladi = False
+
+    @commands.Cog.listener()
+    async def on_ready(self):
+        if self.basladi:
+            return
+        self.basladi = True
+        await asyncio.sleep(90)
+        try:
+            await gonder(self.bot)
+        except Exception as ex:
+            print(f"v56 duyuru hatası: {ex!r}")
+
+    @commands.command(name="v5durum", usage="")
+    @commands.is_owner()
+    async def v5durum(self, ctx):
+        """(Bot sahibi) v5.0 duyurusu ve ödül durumu"""
+        gitti = sum(1 for c, _ in veri["gonderilen"].values() if c)
+        await ctx.send(f"🚀 Duyuru: {gitti} sunucuya gitti • {'✅ tamam' if veri['tamam'] else '⏳ sürüyor/bekliyor'}\n"
+                       f"🎁 Ödül: {len(veri['kazananlar'])}/{KONTENJAN}\n{kazanan_yazi()}")
+
+
+async def kur(bot, g):
+    yukle()
+    bot.add_view(OdulView())
+    await bot.add_cog(V56Cog(bot))
+    ek = g.get("EK_KATEGORILER")
+    if ek is not None:
+        ek["🚀 v5.0 (sahip)"] = ["`v5durum` v5.0 duyuru/ödül durumu"]
 '''
 
 
