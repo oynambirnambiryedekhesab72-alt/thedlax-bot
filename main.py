@@ -34742,7 +34742,7 @@ from discord.ext import commands
 
 DOSYA = "veri_v56.json"
 DURUM = {"kirli": False, "gonderiyor": False}
-veri = {"gonderilen": {}, "tamam": False, "kazananlar": [], "bitti_duzenlendi": False}
+veri = {"gonderilen": {}, "tamam": False, "kazananlar": [], "bitti_duzenlendi": False, "gunc": {}, "gunc_tamam": False}
 KILIT = asyncio.Lock()
 
 ODUL = 50_000
@@ -34874,7 +34874,7 @@ async def tumunu_kapat(bot):
     veri["bitti_duzenlendi"] = True
     kaydet()
     e = duyuru_embed(bitti=True)
-    for gid, (cid, mid) in list(veri["gonderilen"].items()):
+    for gid, (cid, mid) in list(veri["gonderilen"].items()) + list(veri["gunc"].items()):
         ch = bot.get_channel(int(cid))
         if ch is None:
             continue
@@ -34933,6 +34933,43 @@ async def gonder(bot):
     return ok, hata
 
 
+async def gunc_gonder(bot):
+    """Aynı duyuruyu sunucuların GÜNCELLEME kanalına da gönderir (sohbet kanalıyla aynıysa atlar)."""
+    if DURUM["gonderiyor"] or veri["gunc_tamam"]:
+        return 0, 0
+    cog = bot.get_cog("V33")
+    if cog is None:
+        return 0, 0
+    DURUM["gonderiyor"] = True
+    ok = hata = 0
+    try:
+        for g in list(bot.guilds):
+            if str(g.id) in veri["gunc"]:
+                continue
+            try:
+                ch = cog.duyuru_kanali(g)
+            except Exception:
+                ch = None
+            sohbet = veri["gonderilen"].get(str(g.id), [0, 0])[0]
+            if ch is None or ch.id == sohbet:
+                continue
+            bitti = len(veri["kazananlar"]) >= KONTENJAN
+            try:
+                mesaj = await ch.send(embed=duyuru_embed(bitti=bitti), view=None if bitti else OdulView(), allowed_mentions=NO_PING)
+                veri["gunc"][str(g.id)] = [ch.id, mesaj.id]
+                ok += 1
+            except (discord.Forbidden, discord.HTTPException):
+                veri["gunc"][str(g.id)] = [0, 0]
+                hata += 1
+            await asyncio.sleep(GONDER_ARA)
+        veri["gunc_tamam"] = True
+        kaydet()
+        print(f"v56: güncelleme kanallarına gitti: {ok}, gönderilemedi: {hata}.")
+    finally:
+        DURUM["gonderiyor"] = False
+    return ok, hata
+
+
 class V56Cog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -34946,6 +34983,7 @@ class V56Cog(commands.Cog):
         await asyncio.sleep(90)
         try:
             await gonder(self.bot)
+            await gunc_gonder(self.bot)
         except Exception as ex:
             print(f"v56 duyuru hatası: {ex!r}")
 
