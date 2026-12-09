@@ -5777,14 +5777,15 @@ def _cozumle_ic(sorgu):
             b = _youtube(sorgu) if re.search(r"youtu\.?be", sorgu) else _bilgi_al(sorgu, _ydl_ayar())
     else:
         try:
-            b = _youtube(f"ytsearch1:{sorgu}")
-        except Exception as e:                           # YouTube olmadı -> SoundCloud (önizlemeleri eleyerek)
-            print(f"YouTube araması başarısız, SoundCloud deneniyor: {str(e)[:200]}")
+            b = _soundcloud(sorgu)                       # önce SoundCloud (YouTube hosting IP'sini engelliyor)
+        except Exception as e:
+            print(f"SoundCloud araması başarısız, YouTube deneniyor: {str(e)[:200]}")
+            if not os.path.exists("cookies.txt") and not os.getenv("YT_PROXY", "").strip():
+                raise RuntimeError(f"SoundCloud'da bulunamadı ({str(e)[:100]}). Başka bir isim dene.")
             try:
-                b = _soundcloud(sorgu)
-                b["_yt_hata"] = str(e)
+                b = _youtube(f"ytsearch1:{sorgu}")
             except Exception as e2:
-                raise RuntimeError(f"YouTube: {str(e)[:150]} | SoundCloud: {str(e2)[:100]}")
+                raise RuntimeError(f"SoundCloud: {str(e)[:100]} | YouTube: {str(e2)[:100]}")
     if b is not None and b.get("entries"):
         b = next((e for e in b["entries"] if e), None)
     if b is None:
@@ -6402,7 +6403,7 @@ class V151(commands.Cog):
         async def isin():
             t0 = time.perf_counter()
             try:
-                await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(_MUZIK_HAVUZ, _youtube, "ytsearch1:test"), 150)
+                await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(_MUZIK_HAVUZ, _soundcloud, "test"), 150)
                 print(f"Müzik ısınma tamam: {time.perf_counter() - t0:.1f} sn")
             except Exception as e:
                 print(f"Müzik ısınma başarısız: {str(e)[:200]}")
@@ -6421,10 +6422,10 @@ class V151(commands.Cog):
         m = await ctx.send(embed=e)
         try:
             t0 = time.time()
-            await asyncio.wait_for(cozumle("ytsearch1:test"), 100)
-            e.add_field(name="YouTube testi", value=f"✅ {time.time() - t0:.1f} sn", inline=False)
+            await asyncio.wait_for(cozumle("test"), 100)
+            e.add_field(name="Arama testi", value=f"✅ {time.time() - t0:.1f} sn", inline=False)
         except Exception as ex:
-            e.add_field(name="YouTube testi", value=f"❌ {str(ex)[:200] or 'zaman aşımı'}", inline=False)
+            e.add_field(name="Arama testi", value=f"❌ {str(ex)[:200] or 'zaman aşımı'}", inline=False)
         await m.edit(embed=e)
 
     # ---- Müzik olayları: kanalda kimse kalmazsa / bot atılırsa ----
