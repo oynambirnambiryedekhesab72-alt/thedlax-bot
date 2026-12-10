@@ -27644,11 +27644,25 @@ def kanal_sec(g):
         if not (izin.view_channel and izin.send_messages and izin.embed_links):
             continue
         adaylar.append((c, c.last_message_id or 0))
-    if not adaylar:
-        return None
-    sohbet = [x for x in adaylar if SOHBET_AD.search(x[0].name)]
-    havuz = sohbet or adaylar
-    return max(havuz, key=lambda x: x[1])[0]
+    if adaylar:
+        sohbet = [x for x in adaylar if SOHBET_AD.search(x[0].name)]
+        return max(sohbet or adaylar, key=lambda x: x[1])[0]
+    # Yedek kademeler: sunucu @everyone'a kapalıysa (rol/doğrulama şartlı) ya da kanal adları yasaklı kelime içeriyorsa da duyuru kaybolmasın
+    def yazilabilir(c):
+        iz = c.permissions_for(g.me)
+        return iz.view_channel and iz.send_messages and iz.embed_links and not c.is_nsfw()
+    tum = [c for c in g.text_channels if yazilabilir(c)]
+    kati = re.compile(r"kural|rule|log|ticket|bilet|destek|verify|dogrula|doğrula|giris|giriş|welcome|hosgeldin|hoşgeldin|duyuru|announce", re.I)
+    for filtre in (lambda c: SOHBET_AD.search(c.name) and not kati.search(c.name),
+                   lambda c: not kati.search(c.name),
+                   lambda c: True):
+        havuz = [c for c in tum if filtre(c)]
+        if havuz:
+            return max(havuz, key=lambda c: c.last_message_id or 0)
+    sk = g.system_channel
+    if sk is not None and yazilabilir(sk):
+        return sk
+    return None
 
 
 def hedefler(bot, haric_gid=None):
@@ -36376,6 +36390,20 @@ class V60Cog(commands.Cog):
         u = str(mesaj.author.id)
         g[u] = g.get(u, 0) + 1
         kirli = True
+
+    @commands.command(name="kanalsiz")
+    @commands.is_owner()
+    async def kanalsiz(self, ctx):
+        """(Bot sahibi) Duyuru gidecek kanalı bulunamayan sunucuları ve nedenini listeler"""
+        v41 = m("v41")
+        satir = []
+        for g in self.bot.guilds:
+            ch = v41.kanal_sec(g)
+            if ch is None:
+                iz = [c for c in g.text_channels if c.permissions_for(g.me).view_channel]
+                neden = "botun hiçbir kanala yazma/gömme izni yok" if not any(c.permissions_for(g.me).send_messages and c.permissions_for(g.me).embed_links for c in iz) else "uygun kanal yok"
+                satir.append(f"❌ **{g.name}** ({g.id}) — {neden}")
+        await ctx.send("\n".join(satir) if satir else f"✅ {len(self.bot.guilds)} sunucunun hepsinde duyuru kanalı bulundu.")
 
     @commands.command(name="haftalider", aliases=["haftaliderlik", "haftaliste"])
     @commands.guild_only()
