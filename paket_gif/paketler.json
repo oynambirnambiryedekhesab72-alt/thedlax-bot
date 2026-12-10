@@ -1,0 +1,362 @@
+[
+{
+"id": 1,
+"coin": 25,
+"kart": [
+3,
+0,
+0,
+0
+],
+"agirlik": 90,
+"dosya": "paket_01.gif"
+},
+{
+"id": 2,
+"coin": 50,
+"kart": [
+4,
+0,
+0,
+0
+],
+"agirlik": 85,
+"dosya": "paket_02.gif"
+},
+{
+"id": 3,
+"coin": 75,
+"kart": [
+3,
+1,
+0,
+0
+],
+"agirlik": 80,
+"dosya": "paket_03.gif"
+},
+{
+"id": 4,
+"coin": 100,
+"kart": [
+5,
+0,
+0,
+0
+],
+"agirlik": 75,
+"dosya": "paket_04.gif"
+},
+{
+"id": 5,
+"coin": 100,
+"kart": [
+3,
+1,
+0,
+0
+],
+"agirlik": 70,
+"dosya": "paket_05.gif"
+},
+{
+"id": 6,
+"coin": 150,
+"kart": [
+4,
+1,
+0,
+0
+],
+"agirlik": 60,
+"dosya": "paket_06.gif"
+},
+{
+"id": 7,
+"coin": 200,
+"kart": [
+3,
+2,
+0,
+0
+],
+"agirlik": 50,
+"dosya": "paket_07.gif"
+},
+{
+"id": 8,
+"coin": 250,
+"kart": [
+2,
+2,
+0,
+0
+],
+"agirlik": 40,
+"dosya": "paket_08.gif"
+},
+{
+"id": 9,
+"coin": 300,
+"kart": [
+4,
+1,
+0,
+0
+],
+"agirlik": 35,
+"dosya": "paket_09.gif"
+},
+{
+"id": 10,
+"coin": 350,
+"kart": [
+3,
+2,
+0,
+0
+],
+"agirlik": 30,
+"dosya": "paket_10.gif"
+},
+{
+"id": 11,
+"coin": 400,
+"kart": [
+2,
+2,
+0,
+0
+],
+"agirlik": 28,
+"dosya": "paket_11.gif"
+},
+{
+"id": 12,
+"coin": 500,
+"kart": [
+3,
+2,
+0,
+0
+],
+"agirlik": 25,
+"dosya": "paket_12.gif"
+},
+{
+"id": 13,
+"coin": 450,
+"kart": [
+2,
+2,
+1,
+0
+],
+"agirlik": 22,
+"dosya": "paket_13.gif"
+},
+{
+"id": 14,
+"coin": 600,
+"kart": [
+3,
+1,
+1,
+0
+],
+"agirlik": 20,
+"dosya": "paket_14.gif"
+},
+{
+"id": 15,
+"coin": 750,
+"kart": [
+2,
+2,
+1,
+0
+],
+"agirlik": 18,
+"dosya": "paket_15.gif"
+},
+{
+"id": 16,
+"coin": 500,
+"kart": [
+1,
+3,
+1,
+0
+],
+"agirlik": 15,
+"dosya": "paket_16.gif"
+},
+{
+"id": 17,
+"coin": 900,
+"kart": [
+3,
+1,
+1,
+0
+],
+"agirlik": 13,
+"dosya": "paket_17.gif"
+},
+{
+"id": 18,
+"coin": 1000,
+"kart": [
+2,
+2,
+1,
+0
+],
+"agirlik": 11,
+"dosya": "paket_18.gif"
+},
+{
+"id": 19,
+"coin": 800,
+"kart": [
+1,
+2,
+2,
+0
+],
+"agirlik": 9,
+"dosya": "paket_19.gif"
+},
+{
+"id": 20,
+"coin": 1250,
+"kart": [
+2,
+1,
+2,
+0
+],
+"agirlik": 8,
+"dosya": "paket_20.gif"
+},
+{
+"id": 21,
+"coin": 1500,
+"kart": [
+1,
+2,
+2,
+0
+],
+"agirlik": 7,
+"dosya": "paket_21.gif"
+},
+{
+"id": 22,
+"coin": 2000,
+"kart": [
+1,
+1,
+2,
+0
+],
+"agirlik": 6,
+"dosya": "paket_22.gif"
+},
+{
+"id": 23,
+"coin": 2500,
+"kart": [
+0,
+2,
+2,
+0
+],
+"agirlik": 5,
+"dosya": "paket_23.gif"
+},
+{
+"id": 24,
+"coin": 1000,
+"kart": [
+2,
+1,
+1,
+1
+],
+"agirlik": 4,
+"dosya": "paket_24.gif"
+},
+{
+"id": 25,
+"coin": 3000,
+"kart": [
+0,
+1,
+3,
+0
+],
+"agirlik": 3,
+"dosya": "paket_25.gif"
+},
+{
+"id": 26,
+"coin": 2000,
+"kart": [
+1,
+1,
+1,
+1
+],
+"agirlik": 3,
+"dosya": "paket_26.gif"
+},
+{
+"id": 27,
+"coin": 4000,
+"kart": [
+0,
+0,
+2,
+1
+],
+"agirlik": 2.5,
+"dosya": "paket_27.gif"
+},
+{
+"id": 28,
+"coin": 5000,
+"kart": [
+0,
+0,
+1,
+1
+],
+"agirlik": 2,
+"dosya": "paket_28.gif"
+},
+{
+"id": 29,
+"coin": 7500,
+"kart": [
+0,
+0,
+1,
+2
+],
+"agirlik": 1.5,
+"dosya": "paket_29.gif"
+},
+{
+"id": 30,
+"coin": 15000,
+"kart": [
+0,
+0,
+0,
+2
+],
+"agirlik": 1,
+"dosya": "paket_30.gif"
+}
+]

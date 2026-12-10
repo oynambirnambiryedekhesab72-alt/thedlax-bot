@@ -34263,6 +34263,29 @@ def paket_ac():
     return sonuc
 
 
+PAKET_KLASOR = os.path.abspath("paket_gif")
+PAKETLER = []
+try:
+    with open(os.path.join(PAKET_KLASOR, "paketler.json"), "r", encoding="utf-8") as _f:
+        PAKETLER = json.load(_f)
+except Exception as _e:
+    print(f"v54: paket tablosu okunamadı: {_e!r}")
+
+
+def paket_sonuc():
+    """30 hazır paket GIF'inden birini ağırlığına göre seçer: (paket, çıkan kart id'leri). Hangi GIF çıkarsa o ödül verilir."""
+    p = random.choices(PAKETLER, weights=[x["agirlik"] for x in PAKETLER])[0]
+    kartlar = []
+    for r, n in enumerate(p["kart"]):
+        adaylar = [k for k, c in KARTLAR.items() if c["r"] == r]
+        kartlar += [random.choice(adaylar) for _ in range(n)]
+    return p, kartlar
+
+
+def paket_degeri(p):
+    return p["coin"] + sum(a * b for a, b in zip(p["kart"], (30, 90, 270, 900)))
+
+
 def sahip_olunan(uid):
     return veri["kart"].get(str(uid), {})
 
@@ -34313,25 +34336,41 @@ class V54Cog(commands.Cog):
         self.bot = bot
 
     # ================= kartlar
-    @commands.command(name="kartpaketi", aliases=["paketac", "kartac"], usage="[adet=1]")
+    @commands.command(name="kartpaketi", aliases=["kartpaket", "paketac", "kartac"], usage="[adet=1]")
     async def kartpaketi(self, ctx, adet: int = 1):
-        """🃏 Kart paketi aç: 5 kart, 4 set, set tamamlayınca büyük ödül (paket 1.500 🪙)"""
-        adet = max(1, min(adet, 5))
+        """🃏 Kart paketi aç (animasyonlu): içinden coin + kartlar çıkar, GIF'te ne yazıyorsa onu kazanırsın (paket 1.500 🪙)"""
+        if not PAKETLER:
+            return await ctx.send("❌ Paket animasyonları yüklenemedi, biraz sonra tekrar dene.")
+        adet = max(1, min(adet, 3))
         if not al(ctx.author.id, PAKET_FIYAT * adet):
             return await ctx.send(f"❌ Paket **{para(PAKET_FIYAT)} 🪙**, yetersiz altın.")
         k = veri["kart"].setdefault(str(ctx.author.id), {})
-        cekilen = []
-        for _ in range(adet):
-            for kid in paket_ac():
+        sonuclar = [paket_sonuc() for _ in range(adet)]
+        en_iyi = max(sonuclar, key=lambda x: paket_degeri(x[0]))[0]
+        toplam_coin = sum(p["coin"] for p, _ in sonuclar)
+        ver(ctx.author.id, toplam_coin)
+        satirlar = []
+        for p, kartlar in sonuclar:
+            for kid in kartlar:
                 yeni = k.get(kid, 0) == 0
                 k[kid] = k.get(kid, 0) + 1
-                cekilen.append(("🆕 " if yeni else "") + kart_yaz(kid))
+                satirlar.append(("🆕 " if yeni else "") + kart_yaz(kid))
         isaretle()
-        e = discord.Embed(title=f"🃏 {adet} paket açtın!", color=0xFFCC00, description="\n".join(cekilen[:25]))
+        e = discord.Embed(title=f"🃏 {adet} paket açtın!" if adet > 1 else "🃏 Paketten çıkanlar", color=0xFFCC00)
+        e.description = (f"**+{para(toplam_coin)} 🪙 Dlax Coin** hesabına eklendi\n\n" + "\n".join(satirlar[:25]))[:4000]
         ekstra = set_kontrol(ctx.author.id)
         if ekstra:
             e.add_field(name="🎉 SET TAMAMLANDI", value="\n".join(f"{SETLER[s][0]} **+{para(SET_ODUL[s])} 🪙**" for s in ekstra), inline=False)
-        await ctx.send(embed=e)
+        e.set_footer(text=f"Net: {toplam_coin - PAKET_FIYAT * adet:+,} 🪙".replace(",", ".") + f" • Koleksiyon: td!kartlarim • Fazlalıklar: td!kartsat")
+        dosya = os.path.join(PAKET_KLASOR, en_iyi["dosya"])
+        try:
+            with open(dosya, "rb") as fh:
+                import io as _io
+                ham = _io.BytesIO(fh.read())
+            e.set_image(url="attachment://paket.gif")
+            await ctx.send(embed=e, file=discord.File(ham, filename="paket.gif"))
+        except OSError:
+            await ctx.send(embed=e)
 
     @commands.command(name="kartlarim", aliases=["koleksiyon"], usage="[set]")
     async def kartlarim(self, ctx, sid: str = ""):
@@ -34562,7 +34601,7 @@ async def kur(bot, g):
     ek = g.get("EK_KATEGORILER")
     if ek is not None:
         ek["🃏 Kart, Emlak, Şirket (v5.0)"] = [
-            "`kartpaketi [adet]` Kart paketi aç  •  `kartlarim [set]` Koleksiyon  •  `kartsat [fazla|id]` Fazlaları sat  •  `pazar` Oyuncu pazarı",
+            "`kartpaketi [adet]` Animasyonlu kart paketi aç (coin + kart)  •  `kartlarim [set]` Koleksiyon  •  `kartsat [fazla|id]` Fazlaları sat  •  `pazar` Oyuncu pazarı",
             "`emlak [al|topla|sat]` Pasif kira geliri  •  `sirket [kur|katil|yatir|cek|ayril]` Ortaklık, günlük kâr",
         ]
 '''
