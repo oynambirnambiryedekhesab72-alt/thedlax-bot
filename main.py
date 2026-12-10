@@ -34778,7 +34778,7 @@ from discord.ext import commands
 DOSYA = "veri_v55.json"
 TR = datetime.timezone(datetime.timedelta(hours=3))
 DURUM = {"kirli": False}
-veri = {"toksik": {}, "haber": {"guild": [], "gun": ""}}
+veri = {"toksik": {}, "haber": {"guild": [], "gun": ""}, "hk": {}}
 HABER_RSS = "https://feeds.bbci.co.uk/turkce/rss.xml"
 HAKARET = ["aptal", "salak", "gerizekalı", "gerzek", "dangalak", "ahmak", "embesil", "defol", "geber", "şerefsiz", "pislik", "çöp insan"]
 son_uyari = {}
@@ -34931,6 +34931,111 @@ async def haber_embed():
     return e
 
 
+_MEDYA = "{http://search.yahoo.com/mrss/}"
+
+
+def _og_resim(link):
+    import re
+    try:
+        r = urllib.request.Request(link, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(r, timeout=8) as c:
+            html = c.read(200000).decode("utf-8", "ignore")
+        mm = re.search(r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)', html) or \
+            re.search(r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image', html)
+        return mm.group(1) if mm else None
+    except Exception:
+        return None
+
+
+def haberler_cek():
+    """Resimli haber listesi: [{baslik, link, ozet, resim, kaynak}]. İlk çalışan kaynak kullanılır."""
+    import re
+    son = None
+    for ad, url in HABER_KAYNAKLARI:
+        try:
+            r = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(r, timeout=10) as c:
+                kok = ET.fromstring(c.read())
+            liste = []
+            for i in kok.iter("item"):
+                b = (i.findtext("title") or "").strip()
+                if not b:
+                    continue
+                res = None
+                for et in (_MEDYA + "thumbnail", _MEDYA + "content", "enclosure", "image"):
+                    x = i.find(et)
+                    if x is not None and (x.get("url") or (x.text or "").startswith("http")):
+                        res = x.get("url") or x.text.strip()
+                        break
+                ham = i.findtext("description") or ""
+                d = " ".join(re.sub(r"<[^>]+>", " ", ham).split())
+                if res is None:
+                    mm = re.search(r'<img[^>]+src=["\']([^"\']+)', ham)
+                    res = mm.group(1) if mm else None
+                liste.append({"baslik": b, "link": (i.findtext("link") or "").strip(), "ozet": d[:300], "resim": res, "kaynak": ad})
+                if len(liste) >= 10:
+                    break
+            if liste:
+                return liste
+        except Exception as e:
+            son = e
+            print(f"v55 haber kaynağı başarısız ({ad}): {e!r}")
+    raise RuntimeError(f"hiçbir haber kaynağı açılmadı: {son!r}")
+
+
+async def haber_sec(gorulen):
+    """Daha önce paylaşılmamış ilk haberi döner (resmi yoksa sayfasından bulmaya çalışır). Yoksa None."""
+    try:
+        liste = await asyncio.to_thread(haberler_cek)
+    except Exception as e:
+        print(f"v55 haber alınamadı: {e!r}")
+        return None
+    for h in liste:
+        if h["link"] and h["link"] in gorulen:
+            continue
+        if not h["resim"] and h["link"]:
+            h["resim"] = await asyncio.to_thread(_og_resim, h["link"])
+        return h
+    return None
+
+
+def tek_haber_embed(h):
+    e = discord.Embed(title=("📰 " + h["baslik"])[:250], url=h["link"] or None, description=h["ozet"] or None, color=0xFFCC00)
+    if h["resim"]:
+        e.set_image(url=h["resim"])
+    e.set_footer(text=f"Kaynak: {h['kaynak']} • td!haber: anlık haber • td!haberkur: saatlik haber kanalı")
+    return e
+
+
+async def saatlik_dongu(bot):
+    await bot.wait_until_ready()
+    while True:
+        try:
+            zaman = int(time.time() // 3600)
+            for gid, a in list(veri["hk"].items()):
+                if a.get("saat") == zaman:
+                    continue
+                ch = bot.get_channel(a.get("kanal", 0))
+                if ch is None:
+                    continue
+                h = await haber_sec(a.setdefault("gorulen", []))
+                a["saat"] = zaman
+                isaretle()
+                if h is None:
+                    continue
+                a["gorulen"] = (a["gorulen"] + [h["link"]])[-30:]
+                try:
+                    await ch.send(embed=tek_haber_embed(h))
+                except discord.HTTPException:
+                    pass
+                await asyncio.sleep(2)
+        except asyncio.CancelledError:
+            raise
+        except Exception as ex:
+            print(f"v55 saatlik haber hatası: {ex!r}")
+        await asyncio.sleep(120)
+
+
 async def dongu(bot):
     await bot.wait_until_ready()
     while True:
@@ -34963,6 +35068,7 @@ async def dongu(bot):
 class V55Cog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
+        self.son_gosterilen = {}
 
     @commands.Cog.listener()
     async def on_message(self, mesaj):
@@ -35040,26 +35146,56 @@ class V55Cog(commands.Cog):
             return await ctx.send("😴 Yapay zeka şu an yanıt vermiyor (kota/yoğunluk). Kuralları doğrudan buradan okuyabilirsin: " + kanal.mention)
         await ctx.send(embed=discord.Embed(title=f"📜 {ctx.guild.name} kuralları (özet)", description=ozet.strip()[:3800], color=0xFFCC00))
 
-    @commands.command(name="haber", aliases=["haberler", "haberozeti"], usage="[ac|kapat]")
+    @commands.command(name="haber", aliases=["haberler", "sonhaber"], usage="[ozet]")
     @commands.guild_only()
     async def haber(self, ctx, islem: str = ""):
-        """📰 Günün haber özeti (BBC Türkçe başlıkları, yapay zeka özeti). Yönetici `ac` ile her sabah 09:00'da paylaştırır"""
-        gid = str(ctx.guild.id)
-        if islem.lower() in ("ac", "kapat"):
-            if not ctx.author.guild_permissions.manage_guild:
-                return await ctx.send("❌ Bunu sunucu yöneticisi ayarlar.")
-            g = veri["haber"]["guild"]
-            if islem.lower() == "ac" and gid not in g:
-                g.append(gid)
-            elif islem.lower() == "kapat" and gid in g:
-                g.remove(gid)
-            isaretle()
-            return await ctx.send(f"📰 Her sabah haber özeti: **{'AÇIK' if gid in g else 'KAPALI'}**")
+        """📰 Bir haber gösterir (resimli). `td!haber ozet` başlık listesi + yapay zeka özeti verir"""
+        if islem.lower() in ("ozet", "özet", "liste"):
+            async with ctx.typing():
+                e = await haber_embed()
+            if e is None:
+                return await ctx.send("😴 Haberler şu an alınamadı, biraz sonra tekrar dene.")
+            return await ctx.send(embed=e)
         async with ctx.typing():
-            e = await haber_embed()
-        if e is None:
+            gorulen = self.son_gosterilen.setdefault(ctx.channel.id, [])
+            h = await haber_sec(gorulen)
+            if h is None:
+                gorulen.clear()
+                h = await haber_sec(gorulen)
+        if h is None:
             return await ctx.send("😴 Haberler şu an alınamadı, biraz sonra tekrar dene.")
-        await ctx.send(embed=e)
+        gorulen.append(h["link"])
+        del gorulen[:-20]
+        await ctx.send(embed=tek_haber_embed(h))
+
+    @commands.command(name="haberkur", usage="[#kanal]")
+    @commands.guild_only()
+    @commands.has_permissions(manage_guild=True)
+    async def haberkur(self, ctx, kanal: discord.TextChannel = None):
+        """📰 Haber kanalı açar: saatte bir resimli haber paylaşılır (kanal yoksa kendisi oluşturur)"""
+        if kanal is None:
+            kanal = next((c for c in ctx.guild.text_channels if c.name.endswith("haberler") or c.name.endswith("haber")), None)
+        if kanal is None:
+            if not ctx.guild.me.guild_permissions.manage_channels:
+                return await ctx.send("❌ Kanal açma iznim yok. Kanalı kendin açıp `td!haberkur #kanal` yaz.")
+            try:
+                kanal = await ctx.guild.create_text_channel("📰・haberler", topic="Saatte bir güncel haber (td!haberkur)", reason="td!haberkur")
+            except discord.HTTPException:
+                return await ctx.send("❌ Kanal açılamadı. Kanalı kendin açıp `td!haberkur #kanal` yaz.")
+        if not kanal.permissions_for(ctx.guild.me).send_messages:
+            return await ctx.send("❌ O kanala yazma iznim yok.")
+        veri["hk"][str(ctx.guild.id)] = {"kanal": kanal.id, "gorulen": [], "saat": 0}
+        isaretle()
+        await ctx.send(f"📰 Haber kanalı: {kanal.mention} — saatte bir haber paylaşacağım, ilk haber hemen geliyor. Kapatmak için `td!haberkapat`.")
+
+    @commands.command(name="haberkapat")
+    @commands.guild_only()
+    @commands.has_permissions(manage_guild=True)
+    async def haberkapat(self, ctx):
+        """📰 Saatlik haber paylaşımını kapatır"""
+        veri["hk"].pop(str(ctx.guild.id), None)
+        isaretle()
+        await ctx.send("📰 Saatlik haber kapatıldı. (Kanalı silmedim.)")
 
 
 async def kur(bot, g):
@@ -35067,10 +35203,11 @@ async def kur(bot, g):
     await bot.add_cog(V55Cog(bot))
     bot._v55_kayit = asyncio.create_task(kaydet_dongusu())
     bot._v55_dongu = asyncio.create_task(dongu(bot))
+    bot._v55_saatlik = asyncio.create_task(saatlik_dongu(bot))
     ek = g.get("EK_KATEGORILER")
     if ek is not None:
         ek["🧠 AI & Güvenli ortam (v5.0)"] = [
-            "`haber [ac|kapat]` Günlük haber özeti  •  `kuralozet [#kanal]` Kural özeti",
+            "`haber` resimli haber (`haber ozet` liste)  •  `haberkur [#kanal]` saatlik haber kanalı  •  `haberkapat`  •  `kuralozet [#kanal]` Kural özeti",
             "`toksik ac|kapat|esik` Nazik toksik dil uyarısı (ceza vermez)  •  `toksikrapor` Haftalık uyarı listesi",
         ]
 '''
