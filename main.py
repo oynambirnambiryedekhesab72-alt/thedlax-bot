@@ -501,7 +501,7 @@ async def setup_hook():
     for kayit in list(hatirlatmalar):
         hatirlatma_baslat(kayit)
     # Modülleri sırayla yükle; biri hata verirse sebebi hem konsola hem `td!modul` komutuna yazılır
-    for ad, giris in (("v15", "yukle"), ("v151", "kur"), ("v18", "kur"), ("v20", "kur"), ("v20_ai", "kur"), ("v22", "kur"), ("v23", "kur"), ("v24", "kur"), ("v25", "kur"), ("v26", "kur"), ("v28", "kur"), ("v29", "kur"), ("v30", "kur"), ("v31", "kur"), ("v32", "kur"), ("v33", "kur"), ("v34", "kur"), ("v35", "kur"), ("v36", "kur"), ("v37", "kur"), ("v38", "kur"), ("v39", "kur"), ("v40", "kur"), ("v41", "kur"), ("v42", "kur"), ("v43", "kur"), ("v44", "kur"), ("v45", "kur"), ("v46", "kur"), ("v47", "kur"), ("v48", "kur"), ("v49", "kur"), ("v50", "kur"), ("v51", "kur"), ("v52", "kur"), ("v53", "kur"), ("v54", "kur"), ("v55", "kur"), ("v56", "kur"), ("v57", "kur"), ("v58", "kur"), ("v59", "kur"), ("v21_slash", "kur")):
+    for ad, giris in (("v15", "yukle"), ("v151", "kur"), ("v18", "kur"), ("v20", "kur"), ("v20_ai", "kur"), ("v22", "kur"), ("v23", "kur"), ("v24", "kur"), ("v25", "kur"), ("v26", "kur"), ("v28", "kur"), ("v29", "kur"), ("v30", "kur"), ("v31", "kur"), ("v32", "kur"), ("v33", "kur"), ("v34", "kur"), ("v35", "kur"), ("v36", "kur"), ("v37", "kur"), ("v38", "kur"), ("v39", "kur"), ("v40", "kur"), ("v41", "kur"), ("v42", "kur"), ("v43", "kur"), ("v44", "kur"), ("v45", "kur"), ("v46", "kur"), ("v47", "kur"), ("v48", "kur"), ("v49", "kur"), ("v50", "kur"), ("v51", "kur"), ("v52", "kur"), ("v53", "kur"), ("v54", "kur"), ("v55", "kur"), ("v56", "kur"), ("v57", "kur"), ("v58", "kur"), ("v59", "kur"), ("v60", "kur"), ("v21_slash", "kur")):
         try:
             modul = importlib.import_module(ad)
             await getattr(modul, giris)(bot, globals())
@@ -525,7 +525,7 @@ bot.setup_hook = setup_hook
 async def modul(ctx):
     """Hangi modüllerin yüklendiğini göster (yetkili)"""
     satirlar = []
-    for ad in ("v15", "v151", "v18", "v20", "v20_ai", "v22", "v23", "v24", "v25", "v26", "v28", "v29", "v30", "v31", "v32", "v33", "v34", "v35", "v36", "v37", "v38", "v39", "v40", "v41", "v42", "v43", "v44", "v45", "v46", "v47", "v48", "v49", "v50", "v51", "v52", "v53", "v54", "v55", "v56", "v57", "v58", "v59", "v21_slash"):
+    for ad in ("v15", "v151", "v18", "v20", "v20_ai", "v22", "v23", "v24", "v25", "v26", "v28", "v29", "v30", "v31", "v32", "v33", "v34", "v35", "v36", "v37", "v38", "v39", "v40", "v41", "v42", "v43", "v44", "v45", "v46", "v47", "v48", "v49", "v50", "v51", "v52", "v53", "v54", "v55", "v56", "v57", "v58", "v59", "v60", "v21_slash"):
         satirlar.append(f"`{ad}`: {MODUL_DURUM.get(ad, '⏳ denenmedi')}")
     kontrol = ", ".join(f"{k} {'✅' if bot.get_command(k) else '❌'}" for k in ("premium", "ciz", "satinal", "ogret"))
     await ctx.send(f"📦 **Modüller** (v{SURUM})\n" + "\n".join(satirlar) + f"\nKomut kontrolü: {kontrol}")
@@ -588,6 +588,12 @@ async def on_command_error(ctx, error):
     # Komutun kendi hata yakalayıcısı varsa karışma
     if ctx.command is not None and ctx.command.has_error_handler():
         return
+    if isinstance(error, commands.MissingRequiredArgument) and ctx.command is not None and ctx.command.name in ("kick", "ban", "timeout", "untimeout", "rolver", "rolal", "unban"):
+        try:      # argümansız moderasyon komutu -> butonlu panel
+            if sys.modules.get("v60") and await sys.modules["v60"].panel(ctx):
+                return
+        except Exception as e:
+            print(f"Mod paneli hatası: {e!r}")
     if isinstance(error, commands.CommandNotFound):
         try:
             await _komut_oner(ctx)
@@ -16101,6 +16107,37 @@ class PremiumButon(discord.ui.DynamicItem[discord.ui.Button], template=r"td35:pr
                 pass
 
 
+class HizliKurulum(discord.ui.View):
+    """td!ayarlar: kanal/rol seçince ilgili gerçek komutu (kendi yetki kontrolleriyle) çalıştırır."""
+
+    def __init__(self, uid, komut):
+        super().__init__(timeout=120)
+        self.uid, self.komut = uid, komut
+        if komut == "otorol":
+            sec = discord.ui.RoleSelect(placeholder="Rol seç...")
+        else:
+            sec = discord.ui.ChannelSelect(placeholder="Kanal seç...", channel_types=[discord.ChannelType.text])
+        sec.callback = self._sec
+        self.sec = sec
+        self.add_item(sec)
+
+    async def interaction_check(self, it):
+        if it.user.id != self.uid:
+            await it.response.send_message("Bu menüyü sadece açan kullanabilir.", ephemeral=True)
+            return False
+        return True
+
+    async def _sec(self, it):
+        await it.response.defer(ephemeral=True)
+        v60 = sys.modules.get("v60")
+        if v60 is None:
+            return await it.followup.send("❌ Bu özellik şu an yüklü değil.", ephemeral=True)
+        h = self.sec.values[0]
+        self.stop()
+        await it.edit_original_response(content="⏳ Uygulanıyor...", view=None)
+        await v60.komut_calistir(it.client, it, f"{self.komut} {h.mention}")
+
+
 class AyarPanel(KilitliView):
     """Butonlu merkezi ayar paneli (Sunucuyu Yönet yetkisi gerekir, sadece açan kişi kullanır)."""
 
@@ -16167,6 +16204,30 @@ class AyarPanel(KilitliView):
         discord.SelectOption(label="@everyone", value="everyone", emoji="📣")])
     async def aktif_etiket_sec(self, interaction, select):
         await self.etiket_sec(interaction, "aktiflik", select.values[0])
+
+    @discord.ui.select(placeholder="🧭 Hızlı kurulum: kanal / rol seç", row=3, options=[
+        discord.SelectOption(label="Hoş geldin kanalı", value="hosgeldin", emoji="👋"),
+        discord.SelectOption(label="Log kanalı", value="logkanal", emoji="📋"),
+        discord.SelectOption(label="Otomatik rol", value="otorol", emoji="🎭"),
+        discord.SelectOption(label="Saatlik haber kanalı", value="haberkur", emoji="📰")])
+    async def kurulum_sec(self, interaction, select):
+        k = select.values[0]
+        v = HizliKurulum(interaction.user.id, k)
+        ad = {"hosgeldin": "Hoş geldin", "logkanal": "Log", "otorol": "Otomatik rol", "haberkur": "Haber"}[k]
+        await interaction.response.send_message(f"**{ad}** için seç:", view=v, ephemeral=True)
+
+    @discord.ui.select(placeholder="🧯 Kapat / aç: ayarı değiştir", row=4, options=[
+        discord.SelectOption(label="Hoş geldin mesajını kapat", value="hosgeldinkapat", emoji="👋"),
+        discord.SelectOption(label="Otomatik rolü kapat", value="otorolkapat", emoji="🎭"),
+        discord.SelectOption(label="Saatlik haberi kapat", value="haberkapat", emoji="📰"),
+        discord.SelectOption(label="Haftalık liderlik ödülü: aç", value="haftalikodul ac", emoji="🏆"),
+        discord.SelectOption(label="Haftalık liderlik ödülü: kapat", value="haftalikodul kapat", emoji="🏆")])
+    async def kapat_sec(self, interaction, select):
+        await interaction.response.defer(ephemeral=True)
+        v60 = sys.modules.get("v60")
+        if v60 is None:
+            return await interaction.followup.send("❌ Bu özellik şu an yüklü değil.", ephemeral=True)
+        await v60.komut_calistir(interaction.client, interaction, select.values[0])
 
     @discord.ui.button(label="Ses çıkış DM", emoji="🔊", style=discord.ButtonStyle.secondary, row=0)
     async def ses_btn(self, interaction, button):
@@ -17334,6 +17395,10 @@ def anahtar_sec(prem):
     return (G.get("GEMINI_PREMIUM_KEY") if prem else None) or G.get("GEMINI_KEY") or ""
 
 
+AI_GUNLUK_TAVAN = 400
+_AI_SAYAC = {"gun": "", "n": 0, "bekle": 0}
+
+
 def gemini_metin(istem, sistem, anahtar, parcalar=None):
     """Gemini generateContent (bloklayıcı, thread'de çalışır). (metin, hata) döner."""
     if not anahtar:
@@ -17341,6 +17406,15 @@ def gemini_metin(istem, sistem, anahtar, parcalar=None):
     govde = {"system_instruction": {"parts": [{"text": sistem}]},
              "contents": [{"role": "user", "parts": [{"text": istem}] + (parcalar or [])}],
              "generationConfig": {"temperature": 0.3, "maxOutputTokens": 4096}}
+    z = time.time()
+    gun = time.strftime("%Y-%m-%d", time.gmtime(z + 10800))
+    if _AI_SAYAC["gun"] != gun:
+        _AI_SAYAC["gun"], _AI_SAYAC["n"] = gun, 0
+    if z < _AI_SAYAC["bekle"]:
+        return None, "kota doldu (birkaç dakika sonra dene)"
+    if _AI_SAYAC["n"] >= AI_GUNLUK_TAVAN:
+        return None, "günlük yapay zeka sınırı doldu"
+    _AI_SAYAC["n"] += 1
     modeller = list(G.get("AI_MODELLER") or ["gemini-2.5-flash"])[:3]
     son = "hata"
     for model in modeller:
@@ -17356,6 +17430,8 @@ def gemini_metin(istem, sistem, anahtar, parcalar=None):
             son = "boş cevap"
         except urllib.error.HTTPError as e:
             son = f"http{e.code}"
+            if e.code == 429:
+                _AI_SAYAC["bekle"] = time.time() + 300      # kota bitti: 5 dk boyunca boşuna deneme yapma
             if e.code not in (429, 500, 503):
                 break
         except Exception:
@@ -34947,11 +35023,22 @@ def _og_resim(link):
         return None
 
 
-def haberler_cek():
+KATEGORILER = {
+    "gundem": ("🇹🇷 Gündem", [("TRT Haber", "https://www.trthaber.com/gundem_articles.rss"), ("CNN Türk", "https://www.cnnturk.com/feed/rss/turkiye/news"), ("Hürriyet", "https://www.hurriyet.com.tr/rss/gundem")]),
+    "ekonomi": ("💰 Ekonomi", [("TRT Haber", "https://www.trthaber.com/ekonomi_articles.rss"), ("CNN Türk", "https://www.cnnturk.com/feed/rss/ekonomi/news"), ("Hürriyet", "https://www.hurriyet.com.tr/rss/ekonomi")]),
+    "spor": ("⚽ Spor", [("TRT Haber", "https://www.trthaber.com/spor_articles.rss"), ("CNN Türk", "https://www.cnnturk.com/feed/rss/spor/news"), ("Hürriyet", "https://www.hurriyet.com.tr/rss/spor")]),
+    "dunya": ("🌍 Dünya", [("BBC Türkçe", "https://feeds.bbci.co.uk/turkce/rss.xml"), ("TRT Haber", "https://www.trthaber.com/dunya_articles.rss"), ("CNN Türk", "https://www.cnnturk.com/feed/rss/dunya/news")]),
+    "teknoloji": ("💻 Teknoloji", [("TRT Haber", "https://www.trthaber.com/bilim_teknoloji_articles.rss"), ("Hürriyet", "https://www.hurriyet.com.tr/rss/teknoloji")]),
+    "saglik": ("🩺 Sağlık", [("TRT Haber", "https://www.trthaber.com/saglik_articles.rss"), ("CNN Türk", "https://www.cnnturk.com/feed/rss/saglik/news")]),
+    "magazin": ("🎬 Magazin", [("CNN Türk", "https://www.cnnturk.com/feed/rss/magazin/news"), ("Hürriyet", "https://www.hurriyet.com.tr/rss/magazin")]),
+}
+
+
+def haberler_cek(kaynaklar=None):
     """Resimli haber listesi: [{baslik, link, ozet, resim, kaynak}]. İlk çalışan kaynak kullanılır."""
     import re
     son = None
-    for ad, url in HABER_KAYNAKLARI:
+    for ad, url in (kaynaklar or HABER_KAYNAKLARI):
         try:
             r = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
             with urllib.request.urlopen(r, timeout=10) as c:
@@ -34973,7 +35060,7 @@ def haberler_cek():
                     mm = re.search(r'<img[^>]+src=["\']([^"\']+)', ham)
                     res = mm.group(1) if mm else None
                 liste.append({"baslik": b, "link": (i.findtext("link") or "").strip(), "ozet": d[:300], "resim": res, "kaynak": ad})
-                if len(liste) >= 10:
+                if len(liste) >= 30:
                     break
             if liste:
                 return liste
@@ -34983,28 +35070,33 @@ def haberler_cek():
     raise RuntimeError(f"hiçbir haber kaynağı açılmadı: {son!r}")
 
 
-async def haber_sec(gorulen):
-    """Daha önce paylaşılmamış ilk haberi döner (resmi yoksa sayfasından bulmaya çalışır). Yoksa None."""
+async def haber_sec(gorulen, kategori=None, havuz=None):
+    """Görülmemiş rastgele bir haber döner (kategori verilmezse rastgele kategori). Yoksa None."""
+    kat = kategori if kategori in KATEGORILER else random.choice(list(havuz or KATEGORILER))
+    ad, kaynaklar = KATEGORILER[kat]
+    kaynaklar = list(kaynaklar)
+    random.shuffle(kaynaklar)
     try:
-        liste = await asyncio.to_thread(haberler_cek)
+        liste = await asyncio.to_thread(haberler_cek, kaynaklar)
     except Exception as e:
-        print(f"v55 haber alınamadı: {e!r}")
+        print(f"v55 haber alınamadı ({kat}): {e!r}")
         return None
-    for h in liste:
-        if h["link"] and h["link"] in gorulen:
-            continue
-        if h["link"]:       # RSS küçük resim verir; sayfadaki büyük resim varsa onu kullan
-            buyuk = await asyncio.to_thread(_og_resim, h["link"])
-            h["resim"] = buyuk or h["resim"]
-        return h
-    return None
+    yeni = [h for h in liste if not (h["link"] and h["link"] in gorulen)]
+    if not yeni:
+        return None
+    h = random.choice(yeni[:12])
+    if h["link"]:       # RSS küçük resim verir; sayfadaki büyük resim varsa onu kullan
+        buyuk = await asyncio.to_thread(_og_resim, h["link"])
+        h["resim"] = buyuk or h["resim"]
+    h["kategori"] = ad
+    return h
 
 
 def tek_haber_embed(h):
     e = discord.Embed(title=("📰 " + h["baslik"])[:250], url=h["link"] or None, description=h["ozet"] or None, color=0xFFCC00)
     if h["resim"]:
         e.set_image(url=h["resim"])
-    e.set_footer(text=f"Kaynak: {h['kaynak']} • td!haber: anlık haber • td!haberkur: saatlik haber kanalı")
+    e.set_footer(text=f"{h.get('kategori', '')} • Kaynak: {h['kaynak']} • td!haber • td!haberkur")
     return e
 
 
@@ -35019,7 +35111,7 @@ async def saatlik_dongu(bot):
                 ch = bot.get_channel(a.get("kanal", 0))
                 if ch is None:
                     continue
-                h = await haber_sec(a.setdefault("gorulen", []))
+                h = await haber_sec(a.setdefault("gorulen", []), None, a.get("kat") or None)
                 a["saat"] = zaman
                 isaretle()
                 if h is None:
@@ -35064,6 +35156,64 @@ async def dongu(bot):
         except Exception as ex:
             print(f"v55 döngü hatası: {ex!r}")
         await asyncio.sleep(300)
+
+
+class HaberView(discord.ui.View):
+    def __init__(self, cog, kanal_id):
+        super().__init__(timeout=300)
+        self.cog, self.kanal_id = cog, kanal_id
+        for k, (ad, _) in KATEGORILER.items():
+            b = discord.ui.Button(label=ad.split(" ", 1)[1], emoji=ad.split(" ", 1)[0], row=0 if len(self.children) < 4 else 1)
+            b.callback = self._cb(k)
+            self.add_item(b)
+        r = discord.ui.Button(label="Rastgele", emoji="🎲", style=discord.ButtonStyle.primary, row=1)
+        r.callback = self._cb(None)
+        self.add_item(r)
+
+    async def getir(self, kat):
+        gorulen = self.cog.son_gosterilen.setdefault(self.kanal_id, [])
+        h = await haber_sec(gorulen, kat)
+        if h is None and gorulen:
+            gorulen.clear()
+            h = await haber_sec(gorulen, kat)
+        if h is None:
+            return None
+        gorulen.append(h["link"])
+        del gorulen[:-40]
+        return tek_haber_embed(h)
+
+    def _cb(self, kat):
+        async def cb(it):
+            await it.response.defer()
+            e = await self.getir(kat)
+            if e is None:
+                return await it.followup.send("😴 Haber alınamadı, biraz sonra dene.", ephemeral=True)
+            await it.message.edit(embed=e, view=self)
+        return cb
+
+
+class HaberKatView(discord.ui.View):
+    def __init__(self, sahip, gid):
+        super().__init__(timeout=180)
+        self.sahip, self.gid = sahip, gid
+        sec = discord.ui.Select(placeholder="Kategoriler...", min_values=0, max_values=len(KATEGORILER),
+                                options=[discord.SelectOption(label=ad.split(" ", 1)[1], emoji=ad.split(" ", 1)[0], value=k) for k, (ad, _) in KATEGORILER.items()])
+        sec.callback = self._sec
+        self.sec = sec
+        self.add_item(sec)
+
+    async def interaction_check(self, it):
+        if it.user.id != self.sahip:
+            await it.response.send_message("Bunu komutu yazan kullanabilir.", ephemeral=True)
+            return False
+        return True
+
+    async def _sec(self, it):
+        a = veri["hk"].get(self.gid)
+        if a is not None:
+            a["kat"] = list(self.sec.values)
+            isaretle()
+        await it.response.edit_message(content="✅ Kaydedildi: " + (", ".join(KATEGORILER[k][0] for k in self.sec.values) or "hepsi sırayla"), view=None)
 
 
 class V55Cog(commands.Cog):
@@ -35147,27 +35297,33 @@ class V55Cog(commands.Cog):
             return await ctx.send("😴 Yapay zeka şu an yanıt vermiyor (kota/yoğunluk). Kuralları doğrudan buradan okuyabilirsin: " + kanal.mention)
         await ctx.send(embed=discord.Embed(title=f"📜 {ctx.guild.name} kuralları (özet)", description=ozet.strip()[:3800], color=0xFFCC00))
 
-    @commands.command(name="haber", aliases=["haberler", "sonhaber"], usage="[ozet]")
+    @commands.command(name="haber", aliases=["haberler", "sonhaber"], usage="[gundem|ekonomi|spor|dunya|teknoloji|saglik|magazin|ozet]")
     @commands.guild_only()
     async def haber(self, ctx, islem: str = ""):
-        """📰 Bir haber gösterir (resimli). `td!haber ozet` başlık listesi + yapay zeka özeti verir"""
-        if islem.lower() in ("ozet", "özet", "liste"):
+        """📰 Resimli haber: butonlarla kategori seç (gündem, ekonomi, spor, dünya, teknoloji, sağlık, magazin) • `td!haber ozet` liste+özet"""
+        islem = islem.lower().translate(str.maketrans("ğüşıöç", "gusioc"))
+        if islem in ("ozet", "liste"):
             async with ctx.typing():
                 e = await haber_embed()
             if e is None:
                 return await ctx.send("😴 Haberler şu an alınamadı, biraz sonra tekrar dene.")
             return await ctx.send(embed=e)
+        v = HaberView(self, ctx.channel.id)
         async with ctx.typing():
-            gorulen = self.son_gosterilen.setdefault(ctx.channel.id, [])
-            h = await haber_sec(gorulen)
-            if h is None:
-                gorulen.clear()
-                h = await haber_sec(gorulen)
-        if h is None:
+            e = await v.getir(islem if islem in KATEGORILER else None)
+        if e is None:
             return await ctx.send("😴 Haberler şu an alınamadı, biraz sonra tekrar dene.")
-        gorulen.append(h["link"])
-        del gorulen[:-20]
-        await ctx.send(embed=tek_haber_embed(h))
+        await ctx.send(embed=e, view=v)
+
+    @commands.command(name="haberkategori", usage="[kategoriler]")
+    @commands.guild_only()
+    @commands.has_permissions(manage_guild=True)
+    async def haberkategori(self, ctx):
+        """📰 Saatlik haber kanalında hangi kategoriler paylaşılsın? (menüden seç)"""
+        if str(ctx.guild.id) not in veri["hk"]:
+            return await ctx.send("❌ Önce `td!haberkur` ile haber kanalını aç.")
+        v = HaberKatView(ctx.author.id, str(ctx.guild.id))
+        await ctx.send("Saatlik haberde paylaşılacak kategorileri seç (hiçbiri seçili değilse hepsi sırayla gelir):", view=v)
 
     @commands.command(name="haberkur", usage="[#kanal]")
     @commands.guild_only()
@@ -35208,7 +35364,7 @@ async def kur(bot, g):
     ek = g.get("EK_KATEGORILER")
     if ek is not None:
         ek["🧠 AI & Güvenli ortam (v5.0)"] = [
-            "`haber` resimli haber (`haber ozet` liste)  •  `haberkur [#kanal]` saatlik haber kanalı  •  `haberkapat`  •  `kuralozet [#kanal]` Kural özeti",
+            "`haber` resimli haber (`haber ozet` liste)  •  `haberkur [#kanal]` saatlik haber kanalı  •  `haberkategori`  •  `haberkapat`  •  `kuralozet [#kanal]` Kural özeti",
             "`toksik ac|kapat|esik` Nazik toksik dil uyarısı (ceza vermez)  •  `toksikrapor` Haftalık uyarı listesi",
         ]
 '''
@@ -35998,6 +36154,315 @@ async def kur(bot, g):
     ek = g.get("EK_KATEGORILER")
     if ek is not None:
         ek["📖 Rehber"] = ["`rehber` ekonomi ve XP nasıl kasılır, adım adım anlatır"]
+'''
+
+
+MODUL_KAYNAK["v60"] = r'''# -*- coding: utf-8 -*-
+"""THEDLAX BOT - v60: butonlu moderasyon (kick/ban/timeout/unban/rolver/rolal, argümansız yazınca açılır),
+haftalık mesaj liderliği ödülü, panelden komut çalıştırma yardımcıları. Veri: veri_v60.json"""
+import os
+import sys
+import json
+import time
+import copy
+import asyncio
+import datetime
+
+import discord
+from discord.ext import commands
+
+DOSYA = "veri_v60.json"
+TR = datetime.timezone(datetime.timedelta(hours=3))
+ODULLER = [5000, 3000, 1500]
+MIN_MESAJ = 20
+veri = {"id": "", "g": {}, "kapali": []}
+kirli = False
+
+
+def m(ad):
+    return sys.modules.get(ad)
+
+
+def yukle():
+    try:
+        with open(DOSYA, "r", encoding="utf-8") as f:
+            v = json.load(f)
+        for k in veri:
+            if type(v.get(k)) is type(veri[k]):
+                veri[k] = v[k]
+    except Exception:
+        pass
+
+
+def kaydet():
+    global kirli
+    try:
+        with open(DOSYA + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(veri, f, ensure_ascii=False)
+        os.replace(DOSYA + ".tmp", DOSYA)
+        kirli = False
+    except Exception as e:
+        print(f"v60 kayıt hatası: {e!r}")
+
+
+def hafta_id():
+    y, h, _ = datetime.datetime.now(TR).isocalendar()
+    return f"{y}-{h:02d}"
+
+
+async def komut_calistir(bot, it, satir):
+    """Panelden: gerçek komutu tıklayan kişinin yetkisiyle çalıştırır (komutun kendi yetki kontrolleri geçerli)."""
+    try:
+        msg = copy.copy(it.message)
+    except Exception:
+        msg = it.message
+    msg.content = "td!" + satir
+    msg.author = it.user
+    ctx = await bot.get_context(msg)
+    if ctx.command is None:
+        return await it.followup.send("❌ Komut bulunamadı.", ephemeral=True)
+    await bot.invoke(ctx)
+
+
+# ---------------------------------------------------------------- butonlu moderasyon
+SEBEPLER = ["Spam", "Hakaret / küfür", "Reklam", "Kural ihlali", "Tartışma çıkarma", "Sebep belirtilmedi"]
+SURELER = [("5 dakika", "5m"), ("1 saat", "1h"), ("6 saat", "6h"), ("1 gün", "1d"), ("7 gün", "7d"), ("28 gün", "28d")]
+BASLIK = {"kick": "👢 Üye at", "ban": "🔨 Üye yasakla", "timeout": "🔇 Üye sustur", "untimeout": "🔊 Susturmayı kaldır",
+          "rolver": "➕ Rol ver", "rolal": "➖ Rol al", "unban": "♻️ Yasağı kaldır"}
+KULLANICILI = ("kick", "ban", "timeout", "untimeout", "rolver", "rolal")
+
+
+class ModPanel(discord.ui.View):
+    def __init__(self, ctx, komut, bans=None):
+        super().__init__(timeout=180)
+        self.ctx, self.komut = ctx, komut
+        self.uye = self.rol = self.banid = None
+        self.sebep, self.sure = "Sebep belirtilmedi", "1h"
+        if komut in KULLANICILI:
+            s = discord.ui.UserSelect(placeholder="Kişi seç...")
+            s.callback = self._uye
+            self.us = s
+            self.add_item(s)
+        if komut in ("rolver", "rolal"):
+            s = discord.ui.RoleSelect(placeholder="Rol seç...")
+            s.callback = self._rol
+            self.rs = s
+            self.add_item(s)
+        if komut == "unban":
+            s = discord.ui.Select(placeholder="Yasaklı kişiyi seç...", options=[
+                discord.SelectOption(label=str(b.user)[:100], value=str(b.user.id), description=(b.reason or "")[:100] or None) for b in bans[:25]])
+            s.callback = self._ban
+            self.bs = s
+            self.add_item(s)
+        if komut == "timeout":
+            s = discord.ui.Select(placeholder="Süre (varsayılan 1 saat)", options=[discord.SelectOption(label=a, value=b) for a, b in SURELER])
+            s.callback = self._sure
+            self.add_item(s)
+        if komut in ("kick", "ban", "timeout"):
+            s = discord.ui.Select(placeholder="Sebep (varsayılan: belirtilmedi)", options=[discord.SelectOption(label=x) for x in SEBEPLER])
+            s.callback = self._sebep
+            self.add_item(s)
+        ok = discord.ui.Button(label="Uygula", emoji="✅", style=discord.ButtonStyle.success, row=4)
+        ok.callback = self._uygula
+        iptal = discord.ui.Button(label="İptal", emoji="✖️", style=discord.ButtonStyle.danger, row=4)
+        iptal.callback = self._iptal
+        self.add_item(ok)
+        self.add_item(iptal)
+
+    def embed(self):
+        satir = []
+        if self.komut in KULLANICILI:
+            satir.append(f"Kişi: {self.uye.mention if self.uye else '— seçilmedi —'}")
+        if self.komut in ("rolver", "rolal"):
+            satir.append(f"Rol: {self.rol.mention if self.rol else '— seçilmedi —'}")
+        if self.komut == "unban":
+            satir.append(f"Kişi: {'<@' + str(self.banid) + '>' if self.banid else '— seçilmedi —'}")
+        if self.komut == "timeout":
+            satir.append("Süre: **" + next(a for a, b in SURELER if b == self.sure) + "**")
+        if self.komut in ("kick", "ban", "timeout"):
+            satir.append(f"Sebep: **{self.sebep}**")
+        return discord.Embed(title=BASLIK[self.komut], description="\n".join(satir) + "\n\nSeçimini yapıp **✅ Uygula**'ya bas.", color=0xFFCC00)
+
+    async def interaction_check(self, it):
+        if it.user.id != self.ctx.author.id:
+            await it.response.send_message("Bu paneli sadece komutu yazan kullanabilir.", ephemeral=True)
+            return False
+        return True
+
+    async def _uye(self, it):
+        self.uye = self.us.values[0]
+        await it.response.edit_message(embed=self.embed(), view=self)
+
+    async def _rol(self, it):
+        self.rol = self.rs.values[0]
+        await it.response.edit_message(embed=self.embed(), view=self)
+
+    async def _ban(self, it):
+        self.banid = int(self.bs.values[0])
+        await it.response.edit_message(embed=self.embed(), view=self)
+
+    async def _sure(self, it):
+        self.sure = it.data["values"][0]
+        await it.response.edit_message(embed=self.embed(), view=self)
+
+    async def _sebep(self, it):
+        self.sebep = it.data["values"][0]
+        await it.response.edit_message(embed=self.embed(), view=self)
+
+    async def _iptal(self, it):
+        self.stop()
+        await it.response.edit_message(content="İptal edildi.", embed=None, view=None)
+
+    async def _uygula(self, it):
+        k = self.komut
+        if k in KULLANICILI and self.uye is None:
+            return await it.response.send_message("Önce bir kişi seç.", ephemeral=True)
+        if k in ("rolver", "rolal") and self.rol is None:
+            return await it.response.send_message("Önce bir rol seç.", ephemeral=True)
+        if k == "unban" and self.banid is None:
+            return await it.response.send_message("Önce bir kişi seç.", ephemeral=True)
+        await it.response.defer()
+        self.stop()
+        await it.message.edit(content="⏳ Uygulanıyor...", embed=None, view=None)
+        cmd = it.client.get_command(k)
+        try:
+            if k == "kick":
+                await self.ctx.invoke(cmd, self.uye, sebep=self.sebep)
+            elif k == "ban":
+                await self.ctx.invoke(cmd, self.uye, sebep=self.sebep)
+            elif k == "timeout":
+                await self.ctx.invoke(cmd, self.uye, self.sure, sebep=self.sebep)
+            elif k == "unban":
+                await self.ctx.invoke(cmd, await it.client.fetch_user(self.banid))
+            else:
+                await self.ctx.invoke(cmd, self.uye, self.rol) if k in ("rolver", "rolal") else await self.ctx.invoke(cmd, self.uye)
+            await it.message.edit(content="✅ İşlem tamamlandı.")
+        except Exception as e:
+            await it.message.edit(content=f"❌ Yapılamadı: {str(getattr(e, 'original', e))[:180]}")
+
+
+async def panel(ctx):
+    """Argümansız yazılan moderasyon komutu için butonlu panel. True = panel açıldı."""
+    k = ctx.command.name
+    if k not in BASLIK or ctx.guild is None:
+        return False
+    bans = None
+    if k == "unban":
+        try:
+            bans = [b async for b in ctx.guild.bans(limit=25)]
+        except discord.HTTPException:
+            return False
+        if not bans:
+            await ctx.send("✅ Bu sunucuda yasaklı kimse yok.")
+            return True
+    v = ModPanel(ctx, k, bans)
+    v.mesaj = await ctx.send(embed=v.embed(), view=v)
+    return True
+
+
+# ---------------------------------------------------------------- haftalık mesaj liderliği
+class V60Cog(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+
+    @commands.Cog.listener()
+    async def on_message(self, mesaj):
+        global kirli
+        if mesaj.author.bot or mesaj.guild is None or not mesaj.content:
+            return
+        if str(mesaj.guild.id) in veri["kapali"]:
+            return
+        g = veri["g"].setdefault(str(mesaj.guild.id), {})
+        u = str(mesaj.author.id)
+        g[u] = g.get(u, 0) + 1
+        kirli = True
+
+    @commands.command(name="haftalider", aliases=["haftaliderlik", "haftaliste"])
+    @commands.guild_only()
+    async def haftalider(self, ctx):
+        """🏆 Bu haftanın mesaj liderleri (pazartesi sıfırlanır, ilk 3 kişi coin kazanır)"""
+        g = veri["g"].get(str(ctx.guild.id), {})
+        top = sorted(g.items(), key=lambda x: -x[1])[:10]
+        if not top:
+            return await ctx.send("Bu hafta henüz mesaj yok.")
+        madalya = ["🥇", "🥈", "🥉"]
+        satir = [f"{madalya[i] if i < 3 else str(i + 1) + '.'} <@{u}> — **{n}** mesaj" for i, (u, n) in enumerate(top)]
+        e = discord.Embed(title="🏆 Haftalık mesaj liderliği", description="\n".join(satir), color=0xFFCC00)
+        e.set_footer(text=f"Ödüller: {ODULLER[0]:,} / {ODULLER[1]:,} / {ODULLER[2]:,} Dlax Coin • en az {MIN_MESAJ} mesaj • pazartesi sıfırlanır")
+        await ctx.send(embed=e, allowed_mentions=discord.AllowedMentions.none())
+
+    @commands.command(name="haftalikodul", usage="ac|kapat")
+    @commands.guild_only()
+    @commands.has_permissions(manage_guild=True)
+    async def haftalikodul(self, ctx, islem: str = ""):
+        """🏆 Haftalık liderlik ödülünü aç/kapat (varsayılan açık)"""
+        gid = str(ctx.guild.id)
+        if islem.lower() == "kapat" and gid not in veri["kapali"]:
+            veri["kapali"].append(gid)
+            veri["g"].pop(gid, None)
+        elif islem.lower() == "ac" and gid in veri["kapali"]:
+            veri["kapali"].remove(gid)
+        kaydet()
+        await ctx.send(f"🏆 Haftalık liderlik ödülü: **{'KAPALI' if gid in veri['kapali'] else 'AÇIK'}** • `td!haftalider`")
+
+    async def dagit(self):
+        v15 = m("v15")
+        eski = veri["g"]
+        veri["g"] = {}
+        for gid, kisiler in eski.items():
+            g = self.bot.get_guild(int(gid))
+            if g is None or gid in veri["kapali"]:
+                continue
+            top = [(u, n) for u, n in sorted(kisiler.items(), key=lambda x: -x[1]) if n >= MIN_MESAJ and g.get_member(int(u))][:3]
+            if not top:
+                continue
+            satir = []
+            for i, (u, n) in enumerate(top):
+                try:
+                    v15.eko_ekle(0, int(u), ODULLER[i])
+                except Exception as e:
+                    print(f"v60 ödül hatası: {e!r}")
+                satir.append(f"{['🥇', '🥈', '🥉'][i]} <@{u}> — {n} mesaj → **+{ODULLER[i]:,}** 🪙")
+            try:
+                v15.isaretle()
+            except Exception:
+                pass
+            ch = m("v41").kanal_sec(g) if m("v41") else None
+            if ch is not None:
+                try:
+                    await ch.send(embed=discord.Embed(title="🏆 Haftanın en aktifleri!", description="\n".join(satir), color=0xFFCC00),
+                                  allowed_mentions=discord.AllowedMentions(users=True))
+                except discord.HTTPException:
+                    pass
+                await asyncio.sleep(1)
+
+    async def dongu(self):
+        await self.bot.wait_until_ready()
+        while True:
+            try:
+                h = hafta_id()
+                if veri["id"] != h:
+                    if veri["id"]:
+                        await self.dagit()
+                    veri["id"] = h
+                    kaydet()
+                elif kirli:
+                    kaydet()
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:
+                print(f"v60 döngü hatası: {e!r}")
+            await asyncio.sleep(60)
+
+
+async def kur(bot, g):
+    yukle()
+    await bot.add_cog(V60Cog(bot))
+    bot._v60_dongu = asyncio.create_task(bot.cogs["V60Cog"].dongu())
+    ek = g.get("EK_KATEGORILER")
+    if ek is not None:
+        ek["🏆 Haftalık liderlik"] = ["`haftalider` Haftanın en çok mesaj atanları (ilk 3 coin kazanır)  •  `haftalikodul ac|kapat` (Yönetici)",
+                                      "Butonlu moderasyon: `kick` `ban` `timeout` `unban` `rolver` `rolal` komutlarını kişi yazmadan gönder, panel açılır"]
 '''
 
 
