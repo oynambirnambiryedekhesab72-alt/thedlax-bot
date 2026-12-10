@@ -49,6 +49,38 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+# ---- Yarı siyah + sarı tema: tüm embed'lerin rengi merkezden sarıya çekilir (kırmızı/turuncu/sarı tonlar korunur) ----
+TEMA_SARI = 0xFFCC00
+
+
+def _tema_rengi(v):
+    try:
+        n = int(getattr(v, "value", v))
+    except (TypeError, ValueError):
+        return TEMA_SARI
+    r, g, b = (n >> 16) & 255, (n >> 8) & 255, n & 255
+    ust, alt = max(r, g, b), min(r, g, b)
+    if n == 0 or ust - alt < 28:                  # siyah, beyaz, gri tonlar
+        return TEMA_SARI
+    import colorsys
+    ton = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)[0] * 360
+    if ton <= 65 or ton >= 340:                   # kırmızı, turuncu, sarı: hata/uyarı/nadirlik renkleri kalsın
+        return n
+    return TEMA_SARI                              # mavi, yeşil, mor, pembe...
+
+
+try:
+    _orj_renk = discord.Embed.colour
+
+    def _renk_ata(self, v):
+        _orj_renk.fset(self, discord.Colour(TEMA_SARI if v is None else _tema_rengi(v)))
+
+    discord.Embed.colour = _orj_renk.setter(_renk_ata)
+    discord.Embed.color = discord.Embed.colour
+except Exception as _tema_hata:
+    print(f"Tema yaması uygulanamadı: {_tema_hata!r}")
+
+
 SURUM = "5.0.0"
 DEGISIKLIKLER = (
     "**v5.0.0**: • ⚔️ Boss, keşif, lig ve 50 başarım • 💹 Borsa, çiftlik, kredi, loto, servet vergisi, `td!ekonomipanel` • 🔨 Mezat, craft, bağış, günün ürünü • 🏰 Klan, wordle, turnuva, sunucu ligi, vitrin, takvim • 🃏 Kart koleksiyonu, oyuncu pazarı, emlak, şirket • 💼 73 meslek • 🎵 Müzik geri geldi (Audius) • ✨ 110+ yeni animasyonlu emoji • 🛡️ Scam/nuke koruma, güven puanı • 🎄 Yılbaşı etkinlikleri ve 20 Aralık %50 indirim • 🎨 Yeni sarı-siyah tema\n"
@@ -5033,11 +5065,14 @@ class V15(commands.Cog):
             kanal = guild.get_channel(h["kanal"])
             if kanal is not None:
                 dosya = None
-                if PIL_VAR:
+                import sys as _sys, io as _io
+                _ana = _sys.modules.get("__main__")                 # hoş geldin GIF'i ana dosyada tanımlı
+                _gifler = getattr(_ana, "hosgeldin_gif_olustur", None)
+                if getattr(_ana, "PIL_VAR", False) and _gifler is not None:
                     try:                                   # sarı-siyah animasyonlu hoş geldin kartı
                         av = await uye.display_avatar.replace(size=128, format="png").read()
-                        gif = await asyncio.to_thread(hosgeldin_gif_olustur, uye.display_name, guild.name, guild.member_count, av)
-                        dosya = discord.File(io.BytesIO(gif), filename="hosgeldin.gif")
+                        gif = await asyncio.to_thread(_gifler, uye.display_name, guild.name, guild.member_count, av)
+                        dosya = discord.File(_io.BytesIO(gif), filename="hosgeldin.gif")
                     except Exception as ex:
                         print(f"Hoş geldin GIF'i hazırlanamadı: {ex!r}")
                 try:
@@ -6804,8 +6839,8 @@ veri = {
 kirli = False
 
 VARSAYILAN = {
-    "quiz": {"kanal": None, "saat": 12, "son_gun": "", "gecmis": [], "kaynak": "ai"},
-    "aktiflik": {"kanal": None, "bas": 10, "bit": 23, "son": "", "mesaj": None},
+    "quiz": {"kanal": None, "saat": 12, "son_gun": "", "gecmis": [], "kaynak": "ai", "etiket": "yok"},
+    "aktiflik": {"kanal": None, "bas": 10, "bit": 23, "son": "", "mesaj": None, "etiket": "here"},
     "istatistik": {"kategori": None, "kanallar": {}},
     "oneri": {"kanal": None, "sayac": 0},
 }
@@ -6994,13 +7029,36 @@ AKTIF_YAZILAR = [
 ]
 
 
+def etiket_hazirla(deger):
+    """Ayardaki etiket değerinden (yok / here / everyone / rol id) -> (mesajın başına eklenecek yazı, AllowedMentions)."""
+    d = str(deger or "yok").lower()
+    if d == "here":
+        return "@here ", EVERYONE
+    if d == "everyone":
+        return "@everyone ", EVERYONE
+    if d.isdigit():
+        return f"<@&{d}> ", discord.AllowedMentions(roles=[discord.Object(int(d))], everyone=False, users=False, replied_user=False)
+    return "", discord.AllowedMentions.none()
+
+
+def etiket_goster(deger):
+    d = str(deger or "yok").lower()
+    if d == "here":
+        return "📣 @here"
+    if d == "everyone":
+        return "📣 @everyone"
+    if d.isdigit():
+        return f"📣 <@&{d}>"
+    return "🔕 Etiket yok"
+
+
 def quiz_metin(soru, secenekler, dogru=None, ekstra=None, bitis=None):
     """v2.0: panel yok, normal yazı. Soru açılırken @everyone etiketler."""
     satirlar = []
     for i, sec in enumerate(secenekler):
         isaret = "✅ " if dogru is not None and i == dogru else ""
         satirlar.append(f"**{HARFLER[i]})** {isaret}{sec}")
-    baslik = "@here 🧠 **Günün Sorusu**" if dogru is None else "🧠 **Günün Sorusu — Sonuç**"
+    baslik = "🧠 **Günün Sorusu**" if dogru is None else "🧠 **Günün Sorusu — Sonuç**"
     parcalar = [baslik, f"**{soru}**\n\n" + "\n".join(satirlar)]
     if ekstra:
         parcalar.append(f"🏁 **Sonuç**\n{ekstra[:1000]}")
@@ -7100,7 +7158,7 @@ def quiz_gorunum():
 # ----------------------------------------------------------------------
 def aktif_metin(uyeler=None):
     """Sadece: Sa chat aktif misiniz, aktifseniz tepki verin."""
-    return "@here Sa chat, aktif misiniz? Aktifseniz tepki verin!"
+    return "Sa chat, aktif misiniz? Aktifseniz tepki verin!"
 
 
 class AktifButon(discord.ui.DynamicItem[discord.ui.Button], template=r"td18:aktif"):
@@ -7818,7 +7876,8 @@ class V18(commands.Cog):
         soru, sec, dogru = await self.soru_uret(ayar)
         bitis = time.time() + QUIZ_SURE
         try:
-            msg = await kanal.send(quiz_metin(soru, sec, bitis=bitis), view=quiz_gorunum(), allowed_mentions=EVERYONE)
+            on, izin = etiket_hazirla(ayar.get("etiket"))
+            msg = await kanal.send((on + quiz_metin(soru, sec, bitis=bitis))[:2000], view=quiz_gorunum(), allowed_mentions=izin)
         except discord.HTTPException:
             return False
         veri["quiz"][str(msg.id)] = {
@@ -7932,6 +7991,41 @@ class V18(commands.Cog):
         isaretle18()
         await ctx.send("✅ Günlük quiz kapatıldı. Açık soru süresi dolunca sonuçlanır.")
 
+    async def etiket_ayarla(self, ctx, anahtar, ad, secim):
+        ayar_ = sv(ctx.guild.id)[anahtar]
+        secim = (secim or "").strip().lower()
+        if not secim:
+            return await ctx.send(f"{ad} etiketi: **{etiket_goster(ayar_.get('etiket'))}**\n"
+                                  f"Değiştirmek için: `td!{ 'quizetiket' if anahtar == 'quiz' else 'aktifetiket' } <yok|here|everyone|@rol>`  (hepsi `td!ayarlar` panelinde de var)")
+        if secim in ("yok", "kapat", "kapali", "kapalı", "hayir", "hayır", "none", "off"):
+            yeni = "yok"
+        elif secim in ("here", "@here"):
+            yeni = "here"
+        elif secim in ("everyone", "@everyone", "herkes"):
+            yeni = "everyone"
+        else:
+            rid = "".join(ch for ch in secim if ch.isdigit())
+            if not rid or ctx.guild.get_role(int(rid)) is None:
+                return await ctx.send("❌ Geçersiz seçim. `yok`, `here`, `everyone` ya da bir rol (`@rol`) yaz.")
+            yeni = rid
+        ayar_["etiket"] = yeni
+        isaretle18()
+        await ctx.send(f"✅ {ad} etiketi: **{etiket_goster(yeni)}**", allowed_mentions=discord.AllowedMentions.none())
+
+    @commands.hybrid_command(name="quizetiket", usage="<yok|here|everyone|@rol>")
+    @commands.has_permissions(manage_guild=True)
+    @commands.guild_only()
+    async def quizetiket(self, ctx, secim: str = ""):
+        """🧠 Günün sorusunda kimin etiketleneceğini ayarla (varsayılan: kimse)"""
+        await self.etiket_ayarla(ctx, "quiz", "🧠 Günün sorusu", secim)
+
+    @commands.hybrid_command(name="aktifetiket", usage="<yok|here|everyone|@rol>")
+    @commands.has_permissions(manage_guild=True)
+    @commands.guild_only()
+    async def aktifetiket(self, ctx, secim: str = ""):
+        """💬 'Aktif misiniz?' mesajında kimin etiketleneceğini ayarla (varsayılan: @here)"""
+        await self.etiket_ayarla(ctx, "aktiflik", "💬 Aktiflik", secim)
+
     # ================= 💬 Aktiflik =================
     async def aktiflik_gonder(self, guild, a):
         kanal = guild.get_channel(a["kanal"]) if a["kanal"] else None
@@ -7944,7 +8038,8 @@ class V18(commands.Cog):
                 pass
             veri["aktif"].pop(str(a["mesaj"]), None)
         try:
-            msg = await kanal.send(aktif_metin([]), allowed_mentions=EVERYONE)
+            on, izin = etiket_hazirla(a.get("etiket"))
+            msg = await kanal.send(on + aktif_metin([]), allowed_mentions=izin)
         except discord.HTTPException:
             return False
         a["mesaj"] = msg.id
@@ -15893,7 +15988,35 @@ class AyarPanel(KilitliView):
         e.add_field(name="🔊 Ses giriş/çıkış DM'i", value="—" if ses is None else ("✅ Açık" if ses else "⛔ Kapalı"), inline=True)
         e.add_field(name="🔄 Güncelleme duyurusu", value="—" if guncelleme is None else ("✅ Açık" if guncelleme else "⛔ Kapalı"), inline=True)
         e.add_field(name="💎 PREMIUM (Beta) üye", value=str(premium), inline=True)
+        v18 = sys.modules.get("v18")
+        if v18 is not None:
+            sg = v18.sv(self.guild.id)
+            e.add_field(name="🧠 Günün sorusu etiketi", value=v18.etiket_goster(sg["quiz"].get("etiket")), inline=True)
+            e.add_field(name="💬 Aktiflik etiketi", value=v18.etiket_goster(sg["aktiflik"].get("etiket")), inline=True)
+            e.set_footer(text="Rol etiketi için: td!quizetiket @rol  •  td!aktifetiket @rol")
         return e
+
+    async def etiket_sec(self, interaction, anahtar, deger):
+        v18 = sys.modules.get("v18")
+        if v18 is None:
+            return await interaction.response.send_message("❌ Bu özellik şu an yüklü değil.", ephemeral=True)
+        v18.sv(self.guild.id)[anahtar]["etiket"] = deger
+        v18.isaretle18()
+        await interaction.response.edit_message(embed=self.embed(), view=self)
+
+    @discord.ui.select(placeholder="🧠 Günün sorusu etiketi", row=1, options=[
+        discord.SelectOption(label="Etiket yok", value="yok", emoji="🔕"),
+        discord.SelectOption(label="@here", value="here", emoji="📣"),
+        discord.SelectOption(label="@everyone", value="everyone", emoji="📣")])
+    async def quiz_etiket_sec(self, interaction, select):
+        await self.etiket_sec(interaction, "quiz", select.values[0])
+
+    @discord.ui.select(placeholder="💬 Aktiflik mesajı etiketi", row=2, options=[
+        discord.SelectOption(label="Etiket yok", value="yok", emoji="🔕"),
+        discord.SelectOption(label="@here", value="here", emoji="📣"),
+        discord.SelectOption(label="@everyone", value="everyone", emoji="📣")])
+    async def aktif_etiket_sec(self, interaction, select):
+        await self.etiket_sec(interaction, "aktiflik", select.values[0])
 
     @discord.ui.button(label="Ses çıkış DM", emoji="🔊", style=discord.ButtonStyle.secondary, row=0)
     async def ses_btn(self, interaction, button):
