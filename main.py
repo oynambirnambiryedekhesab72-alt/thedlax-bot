@@ -34993,8 +34993,9 @@ async def haber_sec(gorulen):
     for h in liste:
         if h["link"] and h["link"] in gorulen:
             continue
-        if not h["resim"] and h["link"]:
-            h["resim"] = await asyncio.to_thread(_og_resim, h["link"])
+        if h["link"]:       # RSS küçük resim verir; sayfadaki büyük resim varsa onu kullan
+            buyuk = await asyncio.to_thread(_og_resim, h["link"])
+            h["resim"] = buyuk or h["resim"]
         return h
     return None
 
