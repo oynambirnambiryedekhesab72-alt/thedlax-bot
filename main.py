@@ -501,7 +501,7 @@ async def setup_hook():
     for kayit in list(hatirlatmalar):
         hatirlatma_baslat(kayit)
     # Modülleri sırayla yükle; biri hata verirse sebebi hem konsola hem `td!modul` komutuna yazılır
-    for ad, giris in (("v15", "yukle"), ("v151", "kur"), ("v18", "kur"), ("v20", "kur"), ("v20_ai", "kur"), ("v22", "kur"), ("v23", "kur"), ("v24", "kur"), ("v25", "kur"), ("v26", "kur"), ("v28", "kur"), ("v29", "kur"), ("v30", "kur"), ("v31", "kur"), ("v32", "kur"), ("v33", "kur"), ("v34", "kur"), ("v35", "kur"), ("v36", "kur"), ("v37", "kur"), ("v38", "kur"), ("v39", "kur"), ("v40", "kur"), ("v41", "kur"), ("v42", "kur"), ("v43", "kur"), ("v44", "kur"), ("v45", "kur"), ("v46", "kur"), ("v47", "kur"), ("v48", "kur"), ("v49", "kur"), ("v50", "kur"), ("v51", "kur"), ("v52", "kur"), ("v53", "kur"), ("v54", "kur"), ("v55", "kur"), ("v56", "kur"), ("v57", "kur"), ("v58", "kur"), ("v59", "kur"), ("v60", "kur"), ("v21_slash", "kur")):
+    for ad, giris in (("v15", "yukle"), ("v151", "kur"), ("v18", "kur"), ("v20", "kur"), ("v20_ai", "kur"), ("v22", "kur"), ("v23", "kur"), ("v24", "kur"), ("v25", "kur"), ("v26", "kur"), ("v28", "kur"), ("v29", "kur"), ("v30", "kur"), ("v31", "kur"), ("v32", "kur"), ("v33", "kur"), ("v34", "kur"), ("v35", "kur"), ("v36", "kur"), ("v37", "kur"), ("v38", "kur"), ("v39", "kur"), ("v40", "kur"), ("v41", "kur"), ("v42", "kur"), ("v43", "kur"), ("v44", "kur"), ("v45", "kur"), ("v46", "kur"), ("v47", "kur"), ("v48", "kur"), ("v49", "kur"), ("v50", "kur"), ("v51", "kur"), ("v52", "kur"), ("v53", "kur"), ("v54", "kur"), ("v55", "kur"), ("v56", "kur"), ("v57", "kur"), ("v58", "kur"), ("v59", "kur"), ("v60", "kur"), ("v61", "kur"), ("v21_slash", "kur")):
         try:
             modul = importlib.import_module(ad)
             await getattr(modul, giris)(bot, globals())
@@ -525,7 +525,7 @@ bot.setup_hook = setup_hook
 async def modul(ctx):
     """Hangi modüllerin yüklendiğini göster (yetkili)"""
     satirlar = []
-    for ad in ("v15", "v151", "v18", "v20", "v20_ai", "v22", "v23", "v24", "v25", "v26", "v28", "v29", "v30", "v31", "v32", "v33", "v34", "v35", "v36", "v37", "v38", "v39", "v40", "v41", "v42", "v43", "v44", "v45", "v46", "v47", "v48", "v49", "v50", "v51", "v52", "v53", "v54", "v55", "v56", "v57", "v58", "v59", "v60", "v21_slash"):
+    for ad in ("v15", "v151", "v18", "v20", "v20_ai", "v22", "v23", "v24", "v25", "v26", "v28", "v29", "v30", "v31", "v32", "v33", "v34", "v35", "v36", "v37", "v38", "v39", "v40", "v41", "v42", "v43", "v44", "v45", "v46", "v47", "v48", "v49", "v50", "v51", "v52", "v53", "v54", "v55", "v56", "v57", "v58", "v59", "v60", "v61", "v21_slash"):
         satirlar.append(f"`{ad}`: {MODUL_DURUM.get(ad, '⏳ denenmedi')}")
     kontrol = ", ".join(f"{k} {'✅' if bot.get_command(k) else '❌'}" for k in ("premium", "ciz", "satinal", "ogret"))
     await ctx.send(f"📦 **Modüller** (v{SURUM})\n" + "\n".join(satirlar) + f"\nKomut kontrolü: {kontrol}")
@@ -30826,6 +30826,13 @@ class Kopru:
         app.add_routes([web.post("/kopru/dus", self._h_dus),
                         web.post("/kopru/iade", self._h_iade),
                         web.post("/kopru/bakiye", self._h_bakiye)])
+        try:      # aynı açık porttan DlaxSohbet web sitesi de sunulur (v61)
+            import sys as _sys
+            _v61 = _sys.modules.get("v61")
+            if _v61 is not None:
+                _v61.rota_ekle(app)
+        except Exception as _e:
+            print(f"Site yönlendirmesi eklenemedi: {_e!r}")
         self._runner = web.AppRunner(app)
         await self._runner.setup()
         await web.TCPSite(self._runner, self.host, self.port).start()
@@ -36491,6 +36498,115 @@ async def kur(bot, g):
     if ek is not None:
         ek["🏆 Haftalık liderlik"] = ["`haftalider` Haftanın en çok mesaj atanları (ilk 3 coin kazanır)  •  `haftalikodul ac|kapat` (Yönetici)",
                                       "Butonlu moderasyon: `kick` `ban` `timeout` `unban` `rolver` `rolal` komutlarını kişi yazmadan gönder, panel açılır"]
+'''
+
+
+MODUL_KAYNAK["v61"] = r'''# -*- coding: utf-8 -*-
+"""THEDLAX BOT - v61: DlaxSohbet web sohbet sitesini botun içinden barındırır.
+Site ayrı bir işlem olarak (127.0.0.1) çalışır; köprü sunucusunun açık portu bilinmeyen adresleri ona yönlendirir.
+Bot çökse de site çökse de diğeri etkilenmez. Veri: sohbet_veri/ (git'e girmez)."""
+import os
+import sys
+import asyncio
+
+DIZIN = "dlaxsohbet"
+VERI = os.path.abspath("sohbet_veri")
+IC_PORT = 8095
+AKTIF = False
+_gorev = None
+_oturum = None
+
+
+def _ortam():
+    e = {"PATH": os.environ.get("PATH", ""), "PYTHONUNBUFFERED": "1", "HOST": "127.0.0.1", "PORT": str(IC_PORT),
+         "VERI_DIR": VERI, "TOPLAM_MB": os.environ.get("SOHBET_TOPLAM_MB", "40")}
+    if os.environ.get("KLIPY_KEY"):
+        e["KLIPY_KEY"] = os.environ["KLIPY_KEY"]
+    return e
+
+
+async def _surec():
+    global AKTIF
+    bekle = 5
+    while True:
+        try:
+            p = await asyncio.create_subprocess_exec(sys.executable, "-u", "server.py", cwd=DIZIN, env=_ortam())
+            AKTIF = True
+            baslangic = asyncio.get_event_loop().time()
+            await p.wait()
+            AKTIF = False
+            print(f"v61: sohbet sitesi kapandı (kod {p.returncode}), yeniden başlatılıyor")
+            if asyncio.get_event_loop().time() - baslangic > 60:
+                bekle = 5
+        except asyncio.CancelledError:
+            AKTIF = False
+            try:
+                p.terminate()
+            except Exception:
+                pass
+            raise
+        except Exception as e:
+            AKTIF = False
+            print(f"v61 hata: {e!r}")
+        await asyncio.sleep(bekle)
+        bekle = min(bekle * 2, 120)
+
+
+ATLA_ISTEK = {"host", "connection", "transfer-encoding", "keep-alive", "upgrade", "proxy-connection"}
+ATLA_YANIT = {"connection", "transfer-encoding", "keep-alive", "date", "server"}
+
+
+async def vekil(request):
+    """Bilinmeyen tüm adresleri iç sohbet sitesine akıtarak iletir (SSE dahil)."""
+    import aiohttp
+    from aiohttp import web
+    global _oturum
+    if not AKTIF:
+        return web.Response(status=503, text="Sohbet sitesi şu an açılıyor, birkaç saniye sonra tekrar dene.")
+    n = int(request.headers.get("Content-Length") or 0)
+    if n > 12 * 1024 * 1024:
+        return web.json_response({"hata": "Dosya çok büyük"}, status=413)
+    if _oturum is None or _oturum.closed:
+        _oturum = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=None, connect=5, sock_connect=5), auto_decompress=False)
+    basl = {k: v for k, v in request.headers.items() if k.lower() not in ATLA_ISTEK}
+    basl["X-Forwarded-For"] = request.headers.get("X-Forwarded-For") or (request.remote or "")
+    basl.setdefault("X-Forwarded-Proto", request.headers.get("X-Forwarded-Proto") or ("https" if request.secure else "http"))
+    veri = request.content if n > 0 else None
+    try:
+        async with _oturum.request(request.method, f"http://127.0.0.1:{IC_PORT}{request.rel_url}", headers=basl, data=veri, allow_redirects=False) as r:
+            yan = web.StreamResponse(status=r.status)
+            for k, v in r.headers.items():
+                if k.lower() not in ATLA_YANIT:
+                    yan.headers.add(k, v)
+            if "text/event-stream" in r.headers.get("Content-Type", ""):
+                yan.headers["Cache-Control"] = "no-cache"
+                yan.headers["X-Accel-Buffering"] = "no"
+            await yan.prepare(request)
+            async for parca in r.content.iter_any():
+                await yan.write(parca)
+            await yan.write_eof()
+            return yan
+    except (ConnectionResetError, asyncio.CancelledError):
+        raise
+    except Exception as e:
+        print(f"v61 vekil hatası: {e!r}")
+        return web.Response(status=502, text="Sohbet sitesine ulaşılamadı.")
+
+
+def rota_ekle(app):
+    """Köprü uygulamasına en sona yakalayıcı rota ekler (köprünün kendi /kopru/* rotaları önceliklidir)."""
+    app.router.add_route("*", "/{yol:.*}", vekil)
+
+
+async def kur(bot, g):
+    global _gorev
+    if not os.path.isfile(os.path.join(DIZIN, "server.py")):
+        print("v61: dlaxsohbet klasörü yok, site başlatılmadı")
+        return
+    os.makedirs(VERI, exist_ok=True)
+    _gorev = asyncio.create_task(_surec())
+    bot._v61_gorev = _gorev
+    print("v61: DlaxSohbet başlatılıyor (iç port %d)" % IC_PORT)
 '''
 
 
