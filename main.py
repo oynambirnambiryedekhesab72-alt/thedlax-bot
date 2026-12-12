@@ -30827,8 +30827,8 @@ class Kopru:
                         web.post("/kopru/iade", self._h_iade),
                         web.post("/kopru/bakiye", self._h_bakiye)])
         try:      # aynı açık porttan DlaxSohbet web sitesi de sunulur (v61)
-            import sys as _sys
-            _v61 = _sys.modules.get("v61")
+            import importlib as _il
+            _v61 = _il.import_module("v61")       # köprü, v61'den önce açılabildiği için burada içe aktarılır
             if _v61 is not None:
                 _v61.rota_ekle(app)
         except Exception as _e:
