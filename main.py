@@ -36776,19 +36776,13 @@ class V62Cog(commands.Cog):
         kaydet()
         await ctx.send(f"✅ {uye.mention} {durum}.", allowed_mentions=discord.AllowedMentions.none())
 
-    @commands.command(name="fuck", usage="[@kişi]", hidden=True)
+    @commands.command(name="fuck", usage="@kişi", hidden=True)
     async def fuck_saka(self, ctx, uye: discord.Member = None):
         """Şaka komutu 😏"""
-        hedef = uye.display_name if uye else ctx.author.display_name
-        cevaplar = (
-            f"oha {hedef} ne biçim komut bu ağzını yıka da gel 😭",
-            f"bu ne cüret lan {hedef} bak bota yazdırma bunları 😤",
-            f"komutu yazdın ama bot utandı kızardı {hedef} 🙈",
-            f"fuck mu dedin {hedef} git önce türkçe öğren sonra gel 🙄",
-            f"tamam {hedef} sakin ol kardeşim bir su iç 🥤",
-            f"sistem hatası kullanıcı {hedef} çok edepsiz algılandı 🚨",
-        )
-        await ctx.send(random.choice(cevaplar), allowed_mentions=discord.AllowedMentions.none())
+        if uye is None:
+            return await ctx.send(f"{ctx.author.mention} kime lan bi kişi etiketle önce 😒", allowed_mentions=discord.AllowedMentions.none())
+        await ctx.send(f"{ctx.author.mention} oha o koca taşşaklarını {uye.mention} kişisine deydirmeye utanmıyor musun?",
+                       allowed_mentions=discord.AllowedMentions.none())
 
     @commands.command(name="kitap", aliases=["hikayekitap"], usage="<konu>")
     @commands.guild_only()
