@@ -8393,7 +8393,7 @@ KADEMELER = {
     # ai/ses: günlük mesaj/hak sınırı (0 = sınırsız) • xp: XP çarpanı • aylik: aylık altın hediyesi • fiyat: ay başı (global, tüm sunucularda)
     1: {"ad": "Pro", "emoji": "💠", "gunluk": 1.0, "indirim": 0.10, "ciz": 5, "ai": 100, "ses": 15, "xp": 1.25, "aylik": 0, "fiyat": 100_000},
     2: {"ad": "Max", "emoji": "💎", "gunluk": 1.5, "indirim": 0.20, "ciz": 15, "ai": 300, "ses": 40, "xp": 1.5, "aylik": 40_000, "fiyat": 200_000},
-    3: {"ad": "Ultra", "emoji": "👑", "gunluk": 2.0, "indirim": 0.30, "ciz": 40, "ai": 0, "ses": 0, "xp": 2.0, "aylik": 150_000, "fiyat": 500_000},
+    3: {"ad": "Ultra", "emoji": "👑", "gunluk": 2.0, "indirim": 0.30, "ciz": 40, "ai": 0, "ses": 0, "xp": 2.0, "aylik": 150_000, "fiyat": 375_000},
 }
 
 # Resim sağlayıcıları, sırayla denenir:
@@ -9211,7 +9211,7 @@ class V20(commands.Cog):
             avantaj = [f"Ücretsiz hakların: 💬 AI günde **{AI_UCRETSIZ_GUNLUK}** mesaj • 🗣️🎙️ ses günde **{SES_UCRETSIZ_GUNLUK}**"]
         e.add_field(name="Avantajlar", value="\n".join(avantaj), inline=False)
         e.add_field(name="💎 Kademeler", value=kademe_tablo(), inline=False)
-        e.add_field(name="🛒 Satın al", value="`td!premiumsatinal` yaz, kademeni seç • Pro 100.000 • Max 200.000 • Ultra 500.000 🪙 (ay başı, tüm sunucularda geçerli)", inline=False)
+        e.add_field(name="🛒 Satın al", value="`td!premiumsatinal` yaz, kademeni seç • Pro 100.000 • Max 200.000 • Ultra 375.000 🪙 (%25 indirimli, eski fiyat 500.000) (ay başı, tüm sunucularda geçerli)", inline=False)
         await ctx.send(embed=e, allowed_mentions=NO_PING)
 
     @commands.command(name="haklarim", aliases=["limitlerim", "haklar", "kota"])
@@ -16427,7 +16427,7 @@ class V35(commands.Cog):
                 bitis = v20.veri["genel"].get(str(uid)) if v36.global_premium(uid) else v20.vip_kayit(gid).get(str(uid))
                 yazi = f"{v20.kademe_ad(v20.kademe_al(gid, uid))} • " + ("süresiz" if not bitis else v20.bitis_yaz(bitis))
             else:
-                yazi = "PREMIUM üyeliğin yok. `td!premiumsatinal` ile Pro 100.000 • Max 200.000 • Ultra 500.000 🪙"
+                yazi = "PREMIUM üyeliğin yok. `td!premiumsatinal` ile Pro 100.000 • Max 200.000 • Ultra 375.000 🪙 (%25 indirimli, eski fiyat 500.000)"
             return await interaction.response.send_message(f"💎 {yazi}", ephemeral=True)
         if islem == "aylik":
             ok, mesaj = cog.aylik_ver(uid, gid)
@@ -17104,7 +17104,7 @@ class V36(commands.Cog):
     @app_commands.describe(ay="Kaç ay? (her ay 300.000 🪙, 1-12)")
     @commands.guild_only()
     async def premiumsatinal(self, ctx, kademe: str = None, ay: int = 1):
-        """💎 PREMIUM satın al: Pro 100.000 • Max 200.000 • Ultra 500.000 🪙 (ay başı, tüm sunucularda geçerli)"""
+        """💎 PREMIUM satın al: Pro 100.000 • Max 200.000 • Ultra 375.000 🪙 (%25 indirimli, eski fiyat 500.000) (ay başı, tüm sunucularda geçerli)"""
         m = m20()
         eslesme = {"pro": 1, "1": 1, "max": 2, "2": 2, "ultra": 3, "3": 3}
         bakiye = cuzdan_para(ctx.author.id)
@@ -17291,7 +17291,7 @@ class V36(commands.Cog):
 
 YARDIM = {
     "💎 PREMIUM (Beta) & 💰 Ekonomi 2.0 (v4.4)": [
-        "`premiumsatinal [pro|max|ultra] [ay]` Satın al: Pro 100.000 • Max 200.000 • Ultra 500.000 🪙 (tüm sunucularda geçerli)",
+        "`premiumsatinal [pro|max|ultra] [ay]` Satın al: Pro 100.000 • Max 200.000 • Ultra 375.000 🪙 (%25 indirimli, eski fiyat 500.000) (tüm sunucularda geçerli)",
         "`premiumaylik` Aylık altın (Max 40.000 • Ultra 150.000)  •  `premium [@kişi]` Kademeler ve durum  •  `premiumpanel` Butonlu panel",
         "`ciz <tarif>` Sınırsız resim  •  `video <tarif>` Gerçek video (VIDEO_GERCEK=1 ise) ya da hareketli GIF  •  `video gif|zoom|kaydir|nabiz|sallan <tarif>` GIF (PREMIUM)",
         "`kisisel` Hitap, yapay zeka tarzı, unvan, renk, hakkında paneli  •  `premiumprofil [@kişi]` Profil kartı",
