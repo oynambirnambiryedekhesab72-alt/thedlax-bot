@@ -21824,7 +21824,11 @@ def genel_kisilik():
 
 
 SERT_EK = (" Normalde sevimli ve sıcak kal. AMA kullanıcı sana, bota ya da birine küfür/hakaret ederse sevimliliği bırak, "
-           "çok sert, katı ve ödünsüz ol; karşılığını kısa ve iğneleyici ver, geri adım atma.")
+           "çok sert, katı ve ödünsüz ol; karşılığını kısa ve iğneleyici ver, geri adım atma. "
+           "KONUŞMA TARZIN: klasik bir Türk gibi sokak ağzıyla samimi konuş ve cevaplarında hiç noktalama işareti kullanma "
+           "(nokta virgül ünlem soru işareti iki nokta tire yok) küçük harfle düz akıcı yaz; kod ya da liste istenirse kullanabilirsin. "
+           "Biri sana mal mal pis ağızlı bir soru sorarsa (mesela sana dozer sokarsam naparsın) aynı sokak ağzıyla komik ve küfürlü bir cevap ver "
+           "örnek: önce o dozeri alır sana geri monteler sonra anana patpat yaparım. Cinsel müstehcen ayrıntıya, ırkçılığa ve gerçek tehdide girme.")
 
 
 def kisilik_yama():
@@ -36540,6 +36544,7 @@ import os
 import re
 import json
 import time
+import sys
 import random
 
 import discord
@@ -36548,6 +36553,31 @@ from discord.ext import commands
 DOSYA = "veri_v62.json"
 LIMIT = 3
 BEKLEME = 15          # aynı kişiye iki uyarı arası en az saniye
+_HIKAYE = {}          # (kanal, kişi) -> [devam sayısı, son zaman]
+HIKAYE_ISTE = re.compile(r"\b(hikaye|hikayeyi|masal|oyku|oykuyu)\b.*\b(anlat|yaz|oku|soyle)|\b(anlat|yaz|oku)\b.*\b(hikaye|masal|oyku)")
+DEVAM = re.compile(r"^(devam|devam et|devamet|devami|devamini anlat|devam et lutfen|devam et abi|devam et kanka)$")
+KITAP = "biraz kitap oku amınevladı beni çok yoruyon"
+
+
+def hikaye_kontrol(kanal_id, uid, soru):
+    """True dönerse kişi hikayede 4'ten fazla kez 'devam et' demiştir."""
+    t = sadelestir(soru)
+    k = (kanal_id, uid)
+    z = time.time()
+    if HIKAYE_ISTE.search(t):
+        _HIKAYE[k] = [0, z]
+        return False
+    kayit = _HIKAYE.get(k)
+    if not kayit or z - kayit[1] > 1800 or not DEVAM.match(t):
+        return False
+    kayit[0] += 1
+    kayit[1] = z
+    if kayit[0] > 4:
+        _HIKAYE.pop(k, None)
+        return True
+    return False
+
+
 SERT = (
     ("Ağzını topla amk, ben seni ne güzel seviyordum 😒", "Sen kimsin lan bota laf atıyorsun, önce kendi suratına bak oç 😤", "Tatlı tatlı yaşıyordum, geldin pisliğini bulaştırdın aptal 🙄"),
     ("Hâlâ susmadın mı lan beyinsiz? Klavyeye değil, aynaya küfret oç 😡", "Sende o zeka olsa bot olurdum zaten, defol git ezik 🖕", "Sövüp sövüp kendi değerini düşürüyorsun salak, devam et bakalım 😈"),
@@ -36658,6 +36688,20 @@ class V62Cog(commands.Cog):
 async def kur(bot, g):
     yukle()
     await bot.add_cog(V62Cog(bot))
+    m = sys.modules.get("v20_ai")
+    if m is not None and hasattr(m, "HizliAI") and not getattr(m.HizliAI, "_v62", False):
+        orj = m.HizliAI.ai_cevapla
+
+        async def ai_cevapla(self, kullanici, kanal_id, soru, *a, **kw):
+            try:
+                if hikaye_kontrol(kanal_id, kullanici.id, soru or ""):
+                    return KITAP
+            except Exception:
+                pass
+            return await orj(self, kullanici, kanal_id, soru, *a, **kw)
+
+        m.HizliAI.ai_cevapla = ai_cevapla
+        m.HizliAI._v62 = True
 '''
 
 
