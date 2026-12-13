@@ -36580,6 +36580,171 @@ def hikaye_kontrol(kanal_id, uid, soru):
     return False
 
 
+# ---------------------------------------------------------------- 🎵 müzik üretici (saf Python)
+SR = 22050
+NOTALAR = ["Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si"]
+GAMLAR = {"major": [0, 2, 4, 5, 7, 9, 11], "minor": [0, 2, 3, 5, 7, 8, 10], "penta": [0, 3, 5, 7, 10]}
+PROG_MAJ = ([0, 4, 5, 3], [0, 5, 3, 4], [0, 3, 4, 3], [5, 3, 0, 4])
+PROG_MIN = ([0, 5, 2, 6], [0, 3, 4, 0], [0, 6, 5, 6], [0, 5, 3, 4])
+
+
+def muzik_ayar(tarif, rng):
+    t = tarif.lower()
+    a = {"ad": "Pop", "bpm": rng.choice([96, 100, 104, 108]), "mod": rng.choice(["major", "minor"]), "davul": True, "tur": "tri", "yogun": 1.0}
+    kural = (
+        (("hüzün", "huzun", "üzgün", "uzgun", "ağla", "agla", "yas", "melankol", "sad", "keder"), {"ad": "Hüzünlü", "bpm": 68, "mod": "minor", "davul": False, "tur": "sin"}),
+        (("lofi", "lo-fi", "sakin", "uyku", "rahat", "dinlen", "chill", "huzur"), {"ad": "Lo-fi / Sakin", "bpm": 76, "mod": "major", "davul": True, "tur": "sin", "yogun": 0.6}),
+        (("epik", "savaş", "savas", "destan", "film", "sinematik", "güçlü", "guclu"), {"ad": "Epik", "bpm": 88, "mod": "minor", "davul": True, "tur": "saw", "yogun": 1.2}),
+        (("enerji", "hızlı", "hizli", "dans", "edm", "parti", "club", "kulüp", "coş", "cos", "tekno", "techno"), {"ad": "Enerjik / Dans", "bpm": 128, "mod": "minor", "davul": True, "tur": "saw", "yogun": 1.3}),
+        (("neşe", "nese", "mutlu", "şen", "sen", "güzel", "guzel", "bayram", "happy", "çocuk", "cocuk"), {"ad": "Neşeli", "bpm": 112, "mod": "major", "davul": True, "tur": "tri"}),
+        (("rock", "metal", "sert", "gitar"), {"ad": "Rock", "bpm": 120, "mod": "minor", "davul": True, "tur": "saw", "yogun": 1.2}),
+        (("gizem", "korku", "karanlık", "karanlik", "gece", "dark"), {"ad": "Gizemli", "bpm": 72, "mod": "minor", "davul": False, "tur": "saw", "yogun": 0.8}),
+    )
+    for anahtarlar, ayar in kural:
+        if any(k in t for k in anahtarlar):
+            a.update(ayar)
+            break
+    return a
+
+
+def muzik_uret(tarif, tohum=None):
+    """Saf Python ile ~40 sn'lik şarkı üretir. (int16 PCM bayt, bilgi sözlüğü) döner."""
+    import math, array
+    rng = random.Random(tohum if tohum is not None else hash(tarif) ^ random.getrandbits(32))
+    a = muzik_ayar(tarif, rng)
+    kok = rng.randrange(0, 12)
+    gam = GAMLAR["minor" if a["mod"] == "minor" else "major"]
+    bpm = a["bpm"]
+    beat = 60.0 / bpm
+    bar_sn = beat * 4
+    bars = max(8, int(round(40 / bar_sn / 4)) * 4)
+    n = int((bars * bar_sn + 1.5) * SR)
+    buf = array.array("f", [0.0]) * n
+    prog = rng.choice(PROG_MIN if a["mod"] == "minor" else PROG_MAJ)
+    TP = 2 * math.pi
+
+    def hz(m):
+        return 440.0 * 2 ** ((m - 69) / 12.0)
+
+    def derece_midi(d, oktav):          # gamın d. derecesi (taşarsa üst oktav)
+        o, i = divmod(d, len(gam))
+        return 12 * (oktav + 1) + kok + gam[i] + 12 * o
+
+    def dalga(tur, ph):
+        if tur == "sin":
+            return math.sin(ph)
+        if tur == "tri":
+            return math.sin(ph) - math.sin(3 * ph) / 9 + math.sin(5 * ph) / 25
+        return 0.6 * (math.sin(ph) + math.sin(2 * ph) / 2 + math.sin(3 * ph) / 3 + math.sin(4 * ph) / 4)
+
+    def nota(bas, sure, f, vol, tur, atak=0.012, son=0.12):
+        i0 = int(bas * SR)
+        L = int((sure + son) * SR)
+        if i0 >= n:
+            return
+        L = min(L, n - i0)
+        w = TP * f / SR
+        at = max(1, int(atak * SR))
+        tut = int(sure * SR)
+        rl = max(1, L - tut)
+        for k in range(L):
+            if k < at:
+                e = k / at
+            elif k < tut:
+                e = 1.0 - 0.25 * (k - at) / max(1, tut - at)
+            else:
+                e = 0.75 * max(0.0, 1.0 - (k - tut) / rl)
+            buf[i0 + k] += vol * e * dalga(tur, w * k)
+
+    def gurultu(bas, sure, vol, ton):
+        i0 = int(bas * SR)
+        L = min(int(sure * SR), n - i0)
+        onceki = 0.0
+        for k in range(max(0, L)):
+            r = rng.random() * 2 - 1
+            x = (r - onceki) if ton == "tiz" else r
+            onceki = r
+            buf[i0 + k] += vol * x * math.exp(-k / SR * (70 if ton == "tiz" else 22))
+
+    def kick(bas, vol):
+        i0 = int(bas * SR)
+        L = min(int(0.28 * SR), n - i0)
+        ph = 0.0
+        for k in range(max(0, L)):
+            tt = k / SR
+            ph += TP * (45 + 90 * math.exp(-tt * 28)) / SR
+            buf[i0 + k] += vol * math.sin(ph) * math.exp(-tt * 11)
+
+    # --- ezgi: 2 ölçülük iki motif, tekrarlı
+    def motif():
+        m, d = [], rng.randrange(0, 5)
+        for _ in range(16):                       # 2 ölçü = 16 sekizlik
+            if rng.random() < 0.28 and m:
+                m.append(None)
+                continue
+            d = max(-2, min(9, d + rng.choice([-2, -1, -1, 0, 1, 1, 2, 3 if rng.random() < .3 else 1])))
+            m.append(d)
+        return m
+    A, B = motif(), motif()
+    ezgi_tur = "tri" if a["tur"] == "sin" else a["tur"]
+    yogun = a["yogun"]
+    for bar in range(bars):
+        t0 = bar * bar_sn
+        kd = prog[bar % 4]
+        # pad (akor)
+        for ofs in (0, 2, 4):
+            nota(t0, bar_sn * 0.98, hz(derece_midi(kd + ofs, 4)), 0.075 * yogun, "sin" if a["tur"] != "saw" else "tri", atak=0.08, son=0.25)
+        # bas
+        for b in range(4):
+            if a["davul"] or b % 2 == 0:
+                nota(t0 + b * beat, beat * 0.9, hz(derece_midi(kd, 2)), 0.20, "sin", atak=0.01, son=0.08)
+        # ezgi
+        motifs = A if (bar // 2) % 2 == 0 else B
+        for s in range(8):
+            d = motifs[(bar % 2) * 8 + s]
+            if d is None or (a["yogun"] < 0.7 and s % 2 == 1):
+                continue
+            nota(t0 + s * beat / 2, beat * 0.46, hz(derece_midi(d, 5)), 0.11, ezgi_tur, atak=0.01, son=0.1)
+        # davul
+        if a["davul"]:
+            for b in range(4):
+                if a["ad"].startswith("Enerjik") or b % 2 == 0:
+                    kick(t0 + b * beat, 0.5)
+                if b % 2 == 1:
+                    gurultu(t0 + b * beat, 0.16, 0.22, "dum")
+            for h in range(8):
+                gurultu(t0 + h * beat / 2, 0.05, 0.07 * (1.4 if h % 2 else 1.0), "tiz")
+    # normalize + son 1.5 sn fade
+    zirve = max(max(buf), -min(buf), 1e-6)
+    g = 0.85 / zirve
+    fade = int(1.5 * SR)
+    pcm = array.array("h", [0]) * n
+    for k in range(n):
+        v = buf[k] * g
+        if k > n - fade:
+            v *= (n - k) / fade
+        pcm[k] = int(max(-1.0, min(1.0, v)) * 32000)
+    bilgi = {"tur": a["ad"], "bpm": bpm, "ton": f"{NOTALAR[kok]} {'minör' if a['mod'] == 'minor' else 'majör'}", "sure": int(n / SR)}
+    return pcm.tobytes(), bilgi
+
+
+_MUZIK_KILIT = asyncio.Lock()
+_MUZIK_SON = {}
+MUZIK_BEKLEME = 45
+
+
+async def muzik_mp3(tarif):
+    """(mp3 baytları, bilgi) - her şey bellekte, diske hiçbir şey yazılmaz."""
+    pcm, bilgi = await asyncio.to_thread(muzik_uret, tarif)
+    p = await asyncio.create_subprocess_exec("ffmpeg", "-v", "error", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", "-",
+                                             "-b:a", "96k", "-f", "mp3", "-",
+                                             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+    mp3, hata = await asyncio.wait_for(p.communicate(pcm), 60)
+    if p.returncode != 0 or not mp3:
+        raise RuntimeError(hata.decode("utf-8", "ignore")[:200] or "ffmpeg hatası")
+    return mp3, bilgi
+
+
 # ---------------------------------------------------------------- 📖 kitap modu
 KITAP_SISTEM = ("Sen usta bir Türk yazarsın. Kullanıcının isteğine göre TAM 10 SAYFALIK bir hikaye (mini kitap) yaz. "
                 "Hikayenin girişi, gelişmesi, doruk noktası ve sonu olsun; akıcı, edebi, doğru Türkçe kullan; küfür ve müstehcenlik olmasın. "
@@ -36815,6 +36980,36 @@ class V62Cog(commands.Cog):
             return await ctx.send(f"{ctx.author.mention} kime lan bi kişi etiketle önce 😒", allowed_mentions=discord.AllowedMentions.none())
         await ctx.send(f"{ctx.author.mention} oha o koca taşşaklarını {uye.mention} kişisine deydirmeye utanmıyor musun?",
                        allowed_mentions=discord.AllowedMentions.none())
+
+    @commands.command(name="muzikyap", aliases=["muzikuret", "besteyap", "bestele"], usage="[tarif: hüzünlü, enerjik, lofi, epik...]")
+    @commands.guild_only()
+    async def muzikyap(self, ctx, *, tarif: str = ""):
+        """Bot kendi müziğini besteler, mp3 olarak sohbete atar (hiçbir şey diske kaydedilmez). Örnek: td!muzikyap hüzünlü"""
+        kalan = MUZIK_BEKLEME - (time.time() - _MUZIK_SON.get(ctx.author.id, 0))
+        if kalan > 0 and not await self.bot.is_owner(ctx.author):
+            return await ctx.send(f"⏳ Besteciyim ama dinlenmem lazım, **{int(kalan)} sn** sonra tekrar iste.")
+        if _MUZIK_KILIT.locked():
+            return await ctx.send("🎹 Şu an başka bir şarkı yazıyorum, birazdan tekrar dene.")
+        async with _MUZIK_KILIT:
+            _MUZIK_SON[ctx.author.id] = time.time()
+            durum = await ctx.send("🎹 Besteliyorum, 5-10 saniye...")
+            try:
+                async with ctx.typing():
+                    mp3, b = await muzik_mp3(tarif)
+                e = discord.Embed(title="🎵 Botun bestesi", color=0xF1C40F,
+                                  description=f"**Tür:** {b['tur']}\n**Tempo:** {b['bpm']} BPM\n**Ton:** {b['ton']}\n**Süre:** {b['sure']} sn")
+                e.set_footer(text="Her seferinde farklı çıkar • dene: hüzünlü, enerjik, lofi, epik, neşeli, rock, gizemli")
+                import io as _io
+                await ctx.send(embed=e, file=discord.File(_io.BytesIO(mp3), filename="besteyi_dinle.mp3"))
+            except Exception as ex:
+                _MUZIK_SON.pop(ctx.author.id, None)
+                print(f"v62 müzik hatası: {ex!r}")
+                await ctx.send("❌ Bu sefer beste olmadı, tekrar dene.")
+            finally:
+                try:
+                    await durum.delete()
+                except discord.HTTPException:
+                    pass
 
     @commands.command(name="kitap", aliases=["hikayekitap"], usage="<konu>")
     @commands.guild_only()
