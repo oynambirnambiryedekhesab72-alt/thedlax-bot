@@ -555,10 +555,10 @@ async def _komut_oner(ctx):
     import difflib
     msg = ctx.message
     if ctx.prefix is None or msg.id in _ONERILEN or msg.author.bot:
-        return
+        return True
     kelime = (ctx.invoked_with or "").lower().translate(_TR_TABLO)
     if not 3 <= len(kelime) <= 25:
-        return
+        return False
     adaylar = {}
     for ad, c in bot.all_commands.items():
         q = _kontrol_adi(c)
@@ -567,20 +567,50 @@ async def _komut_oner(ctx):
         adaylar[ad.lower().translate(_TR_TABLO)] = c
     bul = difflib.get_close_matches(kelime, list(adaylar), n=1, cutoff=0.78)
     if not bul:
-        return
+        return False
     c = adaylar[bul[0]]
     _ONERILEN.append(msg.id)
     del _ONERILEN[:-200]
     kalan = ctx.view.buffer[ctx.view.index:].strip()
     yetkili_komut = any(("has_permissions" in x or "has_guild_permissions" in x or "has_role" in x or "has_any_role" in x) for x in _kontrol_adi(c))
     if yetkili_komut:        # ban/kick gibi yetkili komutları yanlış anlama ile çalıştırmayız, sadece öneririz
-        return await ctx.send(f"🤔 Ne demek istediğinizi anlamadım, şunu mu demeye çalıştınız? `td!{c.name}`\n"
-                              "(Yetki gerektiren bir komut olduğu için kendim çalıştırmadım, doğruysa yeniden yaz.)", delete_after=20)
+        await ctx.send(f"🤔 Ne demek istediğinizi anlamadım, şunu mu demeye çalıştınız? `td!{c.name}`\n"
+                       "(Yetki gerektiren bir komut olduğu için kendim çalıştırmadım, doğruysa yeniden yaz.)", delete_after=20)
+        return True
     await ctx.send(f"🤔 Ne demek istediğinizi anlamadım, şunu mu demeye çalıştınız? `td!{c.name}`  ➜ çalıştırıyorum...", delete_after=12)
     msg.content = f"td!{c.name} {kalan}".strip()
     yeni = await bot.get_context(msg)
     if yeni.command is not None:
         await bot.invoke(yeni)
+    return True
+
+
+_ANLAMSIZ_SON = {}          # (kanal, kişi) -> son yanıt zamanı (aynı kişiye art arda cevap verilmesin)
+ANLAMSIZ_YANIT = "Ne anlatıyon be abla gözünü seviyim be abew 🫲😔🫱"
+
+
+async def _anlamsiz_yanit(msg):
+    z = time.time()
+    k = (msg.channel.id, msg.author.id)
+    if z - _ANLAMSIZ_SON.get(k, 0) < 5:
+        return
+    _ANLAMSIZ_SON[k] = z
+    if len(_ANLAMSIZ_SON) > 2000:
+        for x in [x for x, t in _ANLAMSIZ_SON.items() if z - t > 60]:
+            _ANLAMSIZ_SON.pop(x, None)
+    try:
+        await msg.reply(ANLAMSIZ_YANIT, mention_author=False)
+    except discord.HTTPException:
+        pass
+
+
+@bot.listen("on_message")
+async def _bos_td_dinleyici(msg):
+    """Sadece 'td!' yazıp bırakanlara (komut adı yok) cevap verir."""
+    if msg.author.bot or msg.guild is None:
+        return
+    if msg.content.strip().lower() == "td!":
+        await _anlamsiz_yanit(msg)
 
 
 @bot.event
@@ -596,7 +626,8 @@ async def on_command_error(ctx, error):
             print(f"Mod paneli hatası: {e!r}")
     if isinstance(error, commands.CommandNotFound):
         try:
-            await _komut_oner(ctx)
+            if not await _komut_oner(ctx) and (ctx.prefix or "").lower() == "td!":
+                await _anlamsiz_yanit(ctx.message)      # hiçbir komuta benzemiyor
         except Exception as e:
             print(f"Komut önerisi hatası: {e!r}")
         return
