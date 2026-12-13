@@ -501,7 +501,7 @@ async def setup_hook():
     for kayit in list(hatirlatmalar):
         hatirlatma_baslat(kayit)
     # Modülleri sırayla yükle; biri hata verirse sebebi hem konsola hem `td!modul` komutuna yazılır
-    for ad, giris in (("v15", "yukle"), ("v151", "kur"), ("v18", "kur"), ("v20", "kur"), ("v20_ai", "kur"), ("v22", "kur"), ("v23", "kur"), ("v24", "kur"), ("v25", "kur"), ("v26", "kur"), ("v28", "kur"), ("v29", "kur"), ("v30", "kur"), ("v31", "kur"), ("v32", "kur"), ("v33", "kur"), ("v34", "kur"), ("v35", "kur"), ("v36", "kur"), ("v37", "kur"), ("v38", "kur"), ("v39", "kur"), ("v40", "kur"), ("v41", "kur"), ("v42", "kur"), ("v43", "kur"), ("v44", "kur"), ("v45", "kur"), ("v46", "kur"), ("v47", "kur"), ("v48", "kur"), ("v49", "kur"), ("v50", "kur"), ("v51", "kur"), ("v52", "kur"), ("v53", "kur"), ("v54", "kur"), ("v55", "kur"), ("v56", "kur"), ("v57", "kur"), ("v58", "kur"), ("v59", "kur"), ("v60", "kur"), ("v21_slash", "kur")):
+    for ad, giris in (("v15", "yukle"), ("v151", "kur"), ("v18", "kur"), ("v20", "kur"), ("v20_ai", "kur"), ("v22", "kur"), ("v23", "kur"), ("v24", "kur"), ("v25", "kur"), ("v26", "kur"), ("v28", "kur"), ("v29", "kur"), ("v30", "kur"), ("v31", "kur"), ("v32", "kur"), ("v33", "kur"), ("v34", "kur"), ("v35", "kur"), ("v36", "kur"), ("v37", "kur"), ("v38", "kur"), ("v39", "kur"), ("v40", "kur"), ("v41", "kur"), ("v42", "kur"), ("v43", "kur"), ("v44", "kur"), ("v45", "kur"), ("v46", "kur"), ("v47", "kur"), ("v48", "kur"), ("v49", "kur"), ("v50", "kur"), ("v51", "kur"), ("v52", "kur"), ("v53", "kur"), ("v54", "kur"), ("v55", "kur"), ("v56", "kur"), ("v57", "kur"), ("v58", "kur"), ("v59", "kur"), ("v60", "kur"), ("v62", "kur"), ("v21_slash", "kur")):
         try:
             modul = importlib.import_module(ad)
             await getattr(modul, giris)(bot, globals())
@@ -525,7 +525,7 @@ bot.setup_hook = setup_hook
 async def modul(ctx):
     """Hangi modüllerin yüklendiğini göster (yetkili)"""
     satirlar = []
-    for ad in ("v15", "v151", "v18", "v20", "v20_ai", "v22", "v23", "v24", "v25", "v26", "v28", "v29", "v30", "v31", "v32", "v33", "v34", "v35", "v36", "v37", "v38", "v39", "v40", "v41", "v42", "v43", "v44", "v45", "v46", "v47", "v48", "v49", "v50", "v51", "v52", "v53", "v54", "v55", "v56", "v57", "v58", "v59", "v60", "v21_slash"):
+    for ad in ("v15", "v151", "v18", "v20", "v20_ai", "v22", "v23", "v24", "v25", "v26", "v28", "v29", "v30", "v31", "v32", "v33", "v34", "v35", "v36", "v37", "v38", "v39", "v40", "v41", "v42", "v43", "v44", "v45", "v46", "v47", "v48", "v49", "v50", "v51", "v52", "v53", "v54", "v55", "v56", "v57", "v58", "v59", "v60", "v62", "v21_slash"):
         satirlar.append(f"`{ad}`: {MODUL_DURUM.get(ad, '⏳ denenmedi')}")
     kontrol = ", ".join(f"{k} {'✅' if bot.get_command(k) else '❌'}" for k in ("premium", "ciz", "satinal", "ogret"))
     await ctx.send(f"📦 **Modüller** (v{SURUM})\n" + "\n".join(satirlar) + f"\nKomut kontrolü: {kontrol}")
@@ -36522,6 +36522,127 @@ async def kur(bot, g):
     if ek is not None:
         ek["🏆 Haftalık liderlik"] = ["`haftalider` Haftanın en çok mesaj atanları (ilk 3 coin kazanır)  •  `haftalikodul ac|kapat` (Yönetici)",
                                       "Butonlu moderasyon: `kick` `ban` `timeout` `unban` `rolver` `rolal` komutlarını kişi yazmadan gönder, panel açılır"]
+'''
+
+
+MODUL_KAYNAK["v62"] = r'''# -*- coding: utf-8 -*-
+"""THEDLAX BOT - v62: bota küfür/hakaret edenlere ortak (tüm sunucular) uyarı. Bot sahibine uyarı verilmez. Veri: veri_v62.json"""
+import os
+import re
+import json
+import time
+
+import discord
+from discord.ext import commands
+
+DOSYA = "veri_v62.json"
+LIMIT = 3
+BEKLEME = 15          # aynı kişiye iki uyarı arası en az saniye
+veri = {"u": {}}      # kullanıcı id -> uyarı sayısı (ortak, tüm sunucularda geçerli)
+_son = {}
+kirli = False
+
+_TR = str.maketrans({"ç": "c", "ğ": "g", "ı": "i", "ö": "o", "ş": "s", "ü": "u", "â": "a", "î": "i", "û": "u"})
+HAKARET = re.compile(r"\b(les|cop|rezil|berbat|boktan|bok|igrenc|rezalet|aptal|salak|gerizekali|geri zekali|mal|ezik|siktir|sikik|orospu|amk|aq|amina|fos|beyinsiz|dandik|rezil|pislik|haysiyetsiz|yavsak|kahpe|serefsiz|pic)\b")
+OLUMSUZ = re.compile(r"\b(degil|degilmis|degildir)\b")
+BOT_KELIME = re.compile(r"\b(bot|botu|botun|bota|botlar|botum|dlax|thedlax)\b")
+
+
+def yukle():
+    try:
+        with open(DOSYA, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        if isinstance(d.get("u"), dict):
+            veri["u"] = {str(k): int(v) for k, v in d["u"].items()}
+    except Exception:
+        pass
+
+
+def kaydet():
+    global kirli
+    try:
+        with open(DOSYA + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(veri, f, ensure_ascii=False)
+        os.replace(DOSYA + ".tmp", DOSYA)
+        kirli = False
+    except Exception as e:
+        print(f"v62 kayıt hatası: {e!r}")
+
+
+def sadelestir(t):
+    t = t.replace("İ", "i").replace("I", "ı").lower().translate(_TR)
+    t = re.sub(r"[^a-z0-9 ]+", " ", t)
+    t = re.sub(r"(.)\1+", r"\1", t)          # leeeş -> les
+    return " ".join(t.split())
+
+
+def hakaret_var(t):
+    return bool(HAKARET.search(t)) and not OLUMSUZ.search(t)
+
+
+class V62Cog(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+
+    @commands.Cog.listener()
+    async def on_message(self, msg):
+        global kirli
+        if msg.author.bot or msg.guild is None or not msg.content:
+            return
+        if msg.content.lower().startswith(("td!", "td/")):
+            return
+        t = sadelestir(msg.content)
+        if not hakaret_var(t):
+            return
+        bota = self.bot.user in msg.mentions
+        cevap_botta = False
+        ref = msg.reference
+        if ref is not None:
+            r = ref.resolved or getattr(ref, "cached_message", None)
+            cevap_botta = isinstance(r, discord.Message) and r.author.id == self.bot.user.id
+        baska_kisi = any((not u.bot) and u.id != msg.author.id for u in msg.mentions)
+        kelime = bool(BOT_KELIME.search(t))
+        if not (bota or cevap_botta or (kelime and not baska_kisi)):
+            return
+        if await self.bot.is_owner(msg.author):
+            return
+        z = time.time()
+        if z - _son.get(msg.author.id, 0) < BEKLEME:
+            return
+        _son[msg.author.id] = z
+        uid = str(msg.author.id)
+        n = min(veri["u"].get(uid, 0) + 1, LIMIT)
+        veri["u"][uid] = n
+        kirli = True
+        kaydet()
+        try:
+            await msg.reply(f"ai banı götüne sokarım uyarı {n}/{LIMIT}", mention_author=False)
+        except discord.HTTPException:
+            pass
+
+    @commands.command(name="botuyari", usage="[@kişi]")
+    @commands.is_owner()
+    async def botuyari(self, ctx, uye: discord.User = None):
+        """(Bot sahibi) Bota hakaret uyarılarına bak: kişi verirsen onun sayısı, vermezsen en çok uyarı alanlar"""
+        if uye is not None:
+            return await ctx.send(f"{uye.mention}: **{veri['u'].get(str(uye.id), 0)}/{LIMIT}** uyarı", allowed_mentions=discord.AllowedMentions.none())
+        top = sorted(veri["u"].items(), key=lambda x: -x[1])[:15]
+        if not top:
+            return await ctx.send("Henüz uyarı alan yok.")
+        await ctx.send("\n".join(f"<@{u}> — {n}/{LIMIT}" for u, n in top), allowed_mentions=discord.AllowedMentions.none())
+
+    @commands.command(name="botuyarisifirla", usage="@kişi")
+    @commands.is_owner()
+    async def botuyarisifirla(self, ctx, uye: discord.User):
+        """(Bot sahibi) Bir kişinin bota hakaret uyarılarını sıfırlar"""
+        veri["u"].pop(str(uye.id), None)
+        kaydet()
+        await ctx.send(f"✅ {uye.mention} uyarıları sıfırlandı.", allowed_mentions=discord.AllowedMentions.none())
+
+
+async def kur(bot, g):
+    yukle()
+    await bot.add_cog(V62Cog(bot))
 '''
 
 
