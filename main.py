@@ -36669,6 +36669,7 @@ kirli = False
 
 _TR = str.maketrans({"ç": "c", "ğ": "g", "ı": "i", "ö": "o", "ş": "s", "ü": "u", "â": "a", "î": "i", "û": "u"})
 HAKARET = re.compile(r"\b(les|cop|rezil|berbat|boktan|bok|igrenc|rezalet|aptal|salak|gerizekali|geri zekali|mal|ezik|siktir|sikik|orospu|amk|aq|amina|fos|beyinsiz|dandik|rezil|pislik|haysiyetsiz|yavsak|kahpe|serefsiz|pic)\b")
+SEN_MISIN = re.compile(r"\bsen\b.*(m[iu](sin|sun)|m[iu]sunuz|m[iu]siniz)(\s+(la|lan|ya|abi|abla|kanka|be))?\s*$")
 SUS = re.compile(r"\b(sus|susar misin|sussana|sus la|sus lan|kapa ceneni|kapa agzini|kapa cene|kes sesini|gevezelik etme|konusma lan|konusma artik)\b")
 _BOT_SON = {}
 _sus_son = {}
@@ -37056,6 +37057,8 @@ async def kur(bot, g):
 
         async def ai_cevapla(self, kullanici, kanal_id, soru, *a, **kw):
             try:
+                if len(soru or "") <= 150 and SEN_MISIN.search(sadelestir(soru or "")):
+                    return "evet"
                 if hikaye_kontrol(kanal_id, kullanici.id, soru or ""):
                     return KITAP
                 ms = kw.get("mesaj")
