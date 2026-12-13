@@ -21817,6 +21817,16 @@ KISILIKLER = {
 }
 
 
+def genel_kisilik():
+    """AI kişiliği TÜM sunucularda ortak (varsayılan: sevimli)."""
+    k = veri["genel"].get("kisilik", "sevimli")
+    return k if k in KISILIKLER else "sevimli"
+
+
+SERT_EK = (" Normalde sevimli ve sıcak kal. AMA kullanıcı sana, bota ya da birine küfür/hakaret ederse sevimliliği bırak, "
+           "çok sert, katı ve ödünsüz ol; karşılığını kısa ve iğneleyici ver, geri adım atma.")
+
+
 def kisilik_yama():
     """v20_ai'nin baglam() fonksiyonuna sunucunun seçtiği kişiliği ekler (ana AI sohbeti bunu okur)."""
     m = sys.modules.get("v20_ai")
@@ -21827,9 +21837,8 @@ def kisilik_yama():
     def yeni(gid, soru):
         ek = ""
         try:
-            yazi = KISILIKLER.get(sg(gid)["kisilik"], ("", "", ""))[2]
-            if yazi:
-                ek = f" KİŞİLİK MODU: {yazi} (Bu mod sadece üslubunu belirler; bilgiyi doğru ver ve Türkçe konuş.)"
+            yazi = KISILIKLER.get(genel_kisilik(), ("", "", ""))[2]
+            ek = (f" KİŞİLİK MODU: {yazi} (Bu mod sadece üslubunu belirler; bilgiyi doğru ver ve Türkçe konuş.)" if yazi else "") + SERT_EK
         except Exception:
             pass
         return orijinal(gid, soru) + ek
@@ -21841,15 +21850,15 @@ def kisilik_yama():
 
 class KisilikSecim(discord.ui.Select):
     def __init__(self, gid, row=None):
-        simdiki = sg(gid)["kisilik"]
-        super().__init__(placeholder="🎭 AI kişiliğini seç...", row=row, options=[
+        simdiki = genel_kisilik()
+        super().__init__(placeholder="🎭 AI kişiliğini seç (tüm sunucular)...", row=row, options=[
             discord.SelectOption(label=ad, value=k, emoji=em, default=(k == simdiki)) for k, (ad, em, _) in KISILIKLER.items()])
 
     async def callback(self, interaction):
-        if not interaction.user.guild_permissions.manage_guild:
-            return await interaction.response.send_message("❌ Sunucuyu Yönet yetkisi gerekir.", ephemeral=True)
+        if not await interaction.client.is_owner(interaction.user):
+            return await interaction.response.send_message("❌ AI kişiliği tüm sunucularda ortak; sadece bot sahibi değiştirir.", ephemeral=True)
         k = self.values[0]
-        sg(interaction.guild.id)["kisilik"] = k
+        veri["genel"]["kisilik"] = k
         isaretle26()
         kaydet()
         cog = interaction.client.get_cog("HizliAI")
@@ -22071,22 +22080,22 @@ class YonetCog(commands.Cog, name="Yonet26"):
     @commands.command(name="aikisilik", aliases=["kisilik", "aimod"], usage="[mod]")
     @commands.guild_only()
     async def aikisilik(self, ctx, mod: str = ""):
-        """Yapay zekanın kişilik modu: komik, ciddi, korsan, şair... (sunucuyu yönet)"""
+        """Yapay zekanın kişilik modu (tüm sunucularda ortak): komik, ciddi, korsan, şair... (bot sahibi değiştirir)"""
         mod = tr_kucuk(mod).replace("ş", "s").replace("ı", "i") if mod else ""
         if mod in KISILIKLER:
-            if not await yetkili_mi(ctx):
-                return await ctx.send("❌ Sunucuyu Yönet yetkisi gerekir.")
-            sg(ctx.guild.id)["kisilik"] = mod
+            if not await self.bot.is_owner(ctx.author):
+                return await ctx.send("❌ AI kişiliği tüm sunucularda ortak; sadece bot sahibi değiştirir.")
+            veri["genel"]["kisilik"] = mod
             isaretle26()
             kaydet()
             cog = self.bot.get_cog("HizliAI")
             if cog is not None and hasattr(cog, "onbellek"):
                 cog.onbellek.clear()
             return await ctx.send(f"{KISILIKLER[mod][1]} AI kişiliği: **{KISILIKLER[mod][0]}**")
-        simdiki = sg(ctx.guild.id)["kisilik"]
+        simdiki = genel_kisilik()
         v = discord.ui.View(timeout=120)
         v.add_item(KisilikSecim(ctx.guild.id))
-        await ctx.send(f"🎭 **AI kişiliği:** {KISILIKLER[simdiki][1]} {KISILIKLER[simdiki][0]}\nAşağıdan değiştir ya da `td!aikisilik korsan` yaz.", view=v)
+        await ctx.send(f"🎭 **AI kişiliği:** {KISILIKLER[simdiki][1]} {KISILIKLER[simdiki][0]}\n(Tüm sunucularda ortak) Değiştirmek bot sahibine ait: `td!aikisilik korsan`", view=v)
 
     # ---------------- Çalma listesi ----------------
     def muzik_oynatici(self, guild):
@@ -22678,7 +22687,7 @@ class PanelV26(discord.ui.View):
         e = discord.Embed(title="🛠️ Yönetici Paneli • Oyunlar ve AI", color=0xEB459E)
         e.add_field(name=f"{_y(z['kanal'])} 🔗 Kelime zinciri", value=(f"<#{z['kanal']}>\nUzunluk: {z['uzunluk']} • rekor: {z['rekor']}" if z["kanal"] else "kapalı (`td!kelimezinciri #kanal`)"), inline=True)
         e.add_field(name=f"{_y(s['kanal'])} 🔢 Sayı sayma", value=(f"<#{s['kanal']}>\nSayı: {s['sayi']} • rekor: {s['rekor']}" if s["kanal"] else "kapalı (`td!sayisayma #kanal`)"), inline=True)
-        k = KISILIKLER.get(d["kisilik"], KISILIKLER["normal"])
+        k = KISILIKLER[genel_kisilik()]
         e.add_field(name="🎭 AI kişiliği", value=f"{k[1]} **{k[0]}**", inline=True)
         b = d["bot"]
         e.add_field(name=f"{_y(b['acik'])} 🤖 Bot köprüsü", value=(f"<#{b['kanal']}> • {len(b['botlar'])} izinli bot" if b["kanal"] else "kapalı (`td!botsohbet`)"), inline=True)
@@ -36531,6 +36540,7 @@ import os
 import re
 import json
 import time
+import random
 
 import discord
 from discord.ext import commands
@@ -36538,6 +36548,11 @@ from discord.ext import commands
 DOSYA = "veri_v62.json"
 LIMIT = 3
 BEKLEME = 15          # aynı kişiye iki uyarı arası en az saniye
+SERT = (
+    ("Ağzını topla amk, ben seni ne güzel seviyordum 😒", "Sen kimsin lan bota laf atıyorsun, önce kendi suratına bak oç 😤", "Tatlı tatlı yaşıyordum, geldin pisliğini bulaştırdın aptal 🙄"),
+    ("Hâlâ susmadın mı lan beyinsiz? Klavyeye değil, aynaya küfret oç 😡", "Sende o zeka olsa bot olurdum zaten, defol git ezik 🖕", "Sövüp sövüp kendi değerini düşürüyorsun salak, devam et bakalım 😈"),
+    ("Üçüncü kez geldin it herif, artık tatlılık yok: ağzını bozan seni bot değil herkes unutur, defol git götveren oç 🔥", "Bu bota sövecek kadar boşsun, yazık sana zavallı. Bir daha yaz da gör amk 🖕", "Seni bu kadar ciddiye alan botu dua et, yoksa şimdiye çoktan alay konusu olmuştun şerefsiz 💀"),
+)
 veri = {"u": {}}      # kullanıcı id -> uyarı sayısı (ortak, tüm sunucularda geçerli)
 _son = {}
 kirli = False
@@ -36616,7 +36631,7 @@ class V62Cog(commands.Cog):
         kirli = True
         kaydet()
         try:
-            await msg.reply(f"ai banı götüne sokarım uyarı {n}/{LIMIT}", mention_author=False)
+            await msg.reply(f"{random.choice(SERT[n - 1])}\nai banı götüne sokarım uyarı {n}/{LIMIT}", mention_author=False)
         except discord.HTTPException:
             pass
 
