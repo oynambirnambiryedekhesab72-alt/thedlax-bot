@@ -36663,7 +36663,7 @@ SERT = (
     ("Hâlâ susmadın mı lan beyinsiz? Klavyeye değil, aynaya küfret oç 😡", "Sende o zeka olsa bot olurdum zaten, defol git ezik 🖕", "Sövüp sövüp kendi değerini düşürüyorsun salak, devam et bakalım 😈"),
     ("Üçüncü kez geldin it herif, artık tatlılık yok: ağzını bozan seni bot değil herkes unutur, defol git götveren oç 🔥", "Bu bota sövecek kadar boşsun, yazık sana zavallı. Bir daha yaz da gör amk 🖕", "Seni bu kadar ciddiye alan botu dua et, yoksa şimdiye çoktan alay konusu olmuştun şerefsiz 💀"),
 )
-veri = {"u": {}, "ab": {}}      # kullanıcı id -> uyarı sayısı (ortak, tüm sunucularda geçerli)
+veri = {"u": {}, "ab": {}, "muaf": []}      # kullanıcı id -> uyarı sayısı (ortak, tüm sunucularda geçerli)
 _son = {}
 kirli = False
 
@@ -36681,6 +36681,8 @@ def yukle():
             veri["u"] = {str(k): int(v) for k, v in d["u"].items()}
         if isinstance(d.get("ab"), dict):
             veri["ab"] = d["ab"]
+        if isinstance(d.get("muaf"), list):
+            veri["muaf"] = [str(x) for x in d["muaf"]]
     except Exception:
         pass
 
@@ -36731,7 +36733,7 @@ class V62Cog(commands.Cog):
         kelime = bool(BOT_KELIME.search(t))
         if not (bota or cevap_botta or (kelime and not baska_kisi)):
             return
-        if await self.bot.is_owner(msg.author):
+        if await self.sahip_muaf(msg.author):
             return
         z = time.time()
         if z - _son.get(msg.author.id, 0) < BEKLEME:
@@ -36746,6 +36748,33 @@ class V62Cog(commands.Cog):
             await msg.reply(f"{random.choice(SERT[n - 1])}\nai banı götüne sokarım uyarı {n}/{LIMIT}", mention_author=False)
         except discord.HTTPException:
             pass
+
+    async def sahip_muaf(self, kisi):
+        """Bot sahibi (takımsa tüm takım üyeleri) ve muaf listesindekiler uyarılmaz."""
+        try:
+            if await self.bot.is_owner(kisi):
+                return True
+        except Exception:
+            pass
+        v29 = sys.modules.get("v29")
+        if v29 is not None and kisi.id in getattr(v29, "SAHIPLER", set()):
+            return True
+        return str(kisi.id) in veri["muaf"]
+
+    @commands.command(name="botuyarimuaf", usage="@kişi")
+    @commands.is_owner()
+    async def botuyarimuaf(self, ctx, uye: discord.User):
+        """(Bot sahibi) Bir kişiyi bota hakaret uyarısından muaf tutar / muafı kaldırır"""
+        u = str(uye.id)
+        if u in veri["muaf"]:
+            veri["muaf"].remove(u)
+            durum = "muaflıktan çıkarıldı"
+        else:
+            veri["muaf"].append(u)
+            veri["u"].pop(u, None)
+            durum = "artık muaf"
+        kaydet()
+        await ctx.send(f"✅ {uye.mention} {durum}.", allowed_mentions=discord.AllowedMentions.none())
 
     @commands.command(name="kitap", aliases=["hikayekitap"], usage="<konu>")
     @commands.guild_only()
