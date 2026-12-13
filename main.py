@@ -36995,7 +36995,7 @@ class V62Cog(commands.Cog):
             return await ctx.send("🎹 Şu an başka bir şarkı yazıyorum, birazdan tekrar dene.")
         async with _MUZIK_KILIT:
             _MUZIK_SON[ctx.author.id] = time.time()
-            durum = await ctx.send("🎹 Besteliyorum, 5-10 saniye...")
+            durum = await ctx.send("🎹 Besteliyorum, 10-20 saniye sürer...")
             try:
                 async with ctx.typing():
                     mp3, b = await muzik_mp3(tarif)
