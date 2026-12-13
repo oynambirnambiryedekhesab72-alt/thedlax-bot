@@ -36669,6 +36669,9 @@ kirli = False
 
 _TR = str.maketrans({"ç": "c", "ğ": "g", "ı": "i", "ö": "o", "ş": "s", "ü": "u", "â": "a", "î": "i", "û": "u"})
 HAKARET = re.compile(r"\b(les|cop|rezil|berbat|boktan|bok|igrenc|rezalet|aptal|salak|gerizekali|geri zekali|mal|ezik|siktir|sikik|orospu|amk|aq|amina|fos|beyinsiz|dandik|rezil|pislik|haysiyetsiz|yavsak|kahpe|serefsiz|pic)\b")
+SUS = re.compile(r"\b(sus|susar misin|sussana|sus la|sus lan|kapa ceneni|kapa agzini|kapa cene|kes sesini|gevezelik etme|konusma lan|konusma artik)\b")
+_BOT_SON = {}
+_sus_son = {}
 OLUMSUZ = re.compile(r"\b(degil|degilmis|degildir)\b")
 BOT_KELIME = re.compile(r"\b(bot|botu|botun|bota|botlar|botum|dlax|thedlax)\b")
 
@@ -36716,12 +36719,16 @@ class V62Cog(commands.Cog):
     @commands.Cog.listener()
     async def on_message(self, msg):
         global kirli
+        if msg.author.id == self.bot.user.id and msg.guild is not None:
+            _BOT_SON[msg.channel.id] = time.time()          # botun bu kanalda en son konuştuğu an
+            return
         if msg.author.bot or msg.guild is None or not msg.content:
             return
         if msg.content.lower().startswith(("td!", "td/")):
             return
         t = sadelestir(msg.content)
         if not hakaret_var(t):
+            await self.sus_kontrol(msg, t)
             return
         bota = self.bot.user in msg.mentions
         cevap_botta = False
@@ -36746,6 +36753,29 @@ class V62Cog(commands.Cog):
         kaydet()
         try:
             await msg.reply(f"{random.choice(SERT[n - 1])}\nai banı götüne sokarım uyarı {n}/{LIMIT}", mention_author=False)
+        except discord.HTTPException:
+            pass
+
+    async def sus_kontrol(self, msg, t):
+        """Birisi bota 'sus' derse: kıskanma kanzi"""
+        if not SUS.search(t):
+            return
+        bota = self.bot.user in msg.mentions
+        cevap_botta = False
+        ref = msg.reference
+        if ref is not None:
+            r = ref.resolved or getattr(ref, "cached_message", None)
+            cevap_botta = isinstance(r, discord.Message) and r.author.id == self.bot.user.id
+        baska_kisi = any((not u.bot) and u.id != msg.author.id for u in msg.mentions)
+        yeni_konustu = time.time() - _BOT_SON.get(msg.channel.id, 0) < 90 and ref is None and not baska_kisi
+        if not (bota or cevap_botta or yeni_konustu or (BOT_KELIME.search(t) and not baska_kisi)):
+            return
+        z = time.time()
+        if z - _sus_son.get(msg.author.id, 0) < 20:
+            return
+        _sus_son[msg.author.id] = z
+        try:
+            await msg.reply("kıskanma kanzi😭✌️", mention_author=False)
         except discord.HTTPException:
             pass
 
