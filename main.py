@@ -17121,7 +17121,8 @@ class V36(commands.Cog):
         bedel = getattr(__import__("sys").modules.get("v51"), "kampanya", lambda f: f)(b["fiyat"] * ay)
         e = discord.Embed(title=f"{b['emoji']} PREMIUM {b['ad']}", color=0xF1C40F,
                           description=f"**{ay} ay** • Fiyat: **{para(bedel)} 🪙** (ayı {para(getattr(__import__("sys").modules.get("v51"), "kampanya", lambda f: f)(b['fiyat']))} 🪙, her yerde aynı)\n"
-                                      f"Cüzdanın: **{para(bakiye)} 🪙** " + ("✅" if bakiye >= bedel else "❌ yetersiz"))
+                                      f"Cüzdanın: **{para(bakiye)} 🪙** " + ("✅" if bakiye >= bedel else "❌ yetersiz")
+                                      + "\n⚠️ Her ay **otomatik yenilenir**; iade sadece ilk 24 saat. Ödemezsen 3 gün sonra **icra**: cüzdan ve banka haczedilir.")
         v = SatinOnay(self, ctx.author, ay, k)
         v.mesaj = await ctx.send(embed=e, view=v)
 
@@ -36662,7 +36663,7 @@ SERT = (
     ("Hâlâ susmadın mı lan beyinsiz? Klavyeye değil, aynaya küfret oç 😡", "Sende o zeka olsa bot olurdum zaten, defol git ezik 🖕", "Sövüp sövüp kendi değerini düşürüyorsun salak, devam et bakalım 😈"),
     ("Üçüncü kez geldin it herif, artık tatlılık yok: ağzını bozan seni bot değil herkes unutur, defol git götveren oç 🔥", "Bu bota sövecek kadar boşsun, yazık sana zavallı. Bir daha yaz da gör amk 🖕", "Seni bu kadar ciddiye alan botu dua et, yoksa şimdiye çoktan alay konusu olmuştun şerefsiz 💀"),
 )
-veri = {"u": {}}      # kullanıcı id -> uyarı sayısı (ortak, tüm sunucularda geçerli)
+veri = {"u": {}, "ab": {}}      # kullanıcı id -> uyarı sayısı (ortak, tüm sunucularda geçerli)
 _son = {}
 kirli = False
 
@@ -36678,6 +36679,8 @@ def yukle():
             d = json.load(f)
         if isinstance(d.get("u"), dict):
             veri["u"] = {str(k): int(v) for k, v in d["u"].items()}
+        if isinstance(d.get("ab"), dict):
+            veri["ab"] = d["ab"]
     except Exception:
         pass
 
@@ -36756,6 +36759,41 @@ class V62Cog(commands.Cog):
         await ctx.send("📖 10 sayfalık kitabın yazılıyor, birazcık bekle...")
         await kitap_gonder(ctx.channel, ctx.author, konu, ctx.message)
 
+    @commands.command(name="premiumiade", aliases=["premiumrefund"])
+    async def premiumiade(self, ctx):
+        """PREMIUM'u satın aldıktan sonraki 24 saat içinde parasını geri alırsın"""
+        u = str(ctx.author.id)
+        a = veri["ab"].get(u)
+        if not a or time.time() - a.get("alim", 0) > IADE_SURE:
+            return await ctx.send("❌ İade hakkın yok: iade sadece satın almadan sonraki **24 saat** içinde yapılır.")
+        if not a.get("odenen"):
+            return await ctx.send("❌ Bu alım iade edilemez (X Coin ile alındı ya da otomatik yenileme).")
+        v20, v15 = _m("v20"), _m("v15")
+        v15.eko_ekle(0, ctx.author.id, a["odenen"])
+        if a.get("onceki") is None:
+            v20.veri["genel"].pop(u, None)
+            v20.veri["gk"].pop(u, None)
+        else:
+            v20.veri["genel"][u] = a["onceki"]
+            if a.get("onceki_k") is not None:
+                v20.veri["gk"][u] = a["onceki_k"]
+        v20.isaretle20()
+        veri["ab"].pop(u, None)
+        kaydet()
+        await ctx.send(f"✅ İade yapıldı: **{_para(a['odenen'])} 🪙** cüzdanına geri yatırıldı, abonelik kapandı.")
+
+    @commands.command(name="borcum", aliases=["premiumborc"])
+    async def borcum(self, ctx):
+        """PREMIUM aboneliğin, yenileme tarihin ve varsa borcun"""
+        u = str(ctx.author.id)
+        a = veri["ab"].get(u)
+        if not a:
+            return await ctx.send("ℹ️ Otomatik yenilenen bir PREMIUM aboneliğin yok.")
+        exp = _m("v20").veri["genel"].get(u) or 0
+        if a.get("borc"):
+            return await ctx.send(f"⚠️ Borcun: **{_para(a['borc'])} 🪙** • icra <t:{int(a['vade'])}:R>. Cüzdanına para yatır, otomatik tahsil edilir.")
+        await ctx.send(f"🔁 Abonelik aktif • sonraki yenileme <t:{int(exp)}:R> • çekilecek: **{_para(_fiyat(a['k']))} 🪙**")
+
     @commands.command(name="botuyari", usage="[@kişi]")
     @commands.is_owner()
     async def botuyari(self, ctx, uye: discord.User = None):
@@ -36776,9 +36814,152 @@ class V62Cog(commands.Cog):
         await ctx.send(f"✅ {uye.mention} uyarıları sıfırlandı.", allowed_mentions=discord.AllowedMentions.none())
 
 
+# ---------------------------------------------------------------- 💳 PREMIUM otomatik yenileme, borç ve icra
+AY = 30 * 86400
+VADE = 3 * 86400          # yenileme parası yoksa borç süresi
+IADE_SURE = 24 * 3600     # satın almadan sonra iade hakkı
+
+
+def _m(ad):
+    return sys.modules.get(ad)
+
+
+def _fiyat(kademe):
+    v20 = _m("v20")
+    f = v20.KADEMELER[kademe]["fiyat"]
+    v51 = _m("v51")
+    return v51.kampanya(f) if v51 is not None and hasattr(v51, "kampanya") else f
+
+
+def _para(n):
+    return f"{int(n):,}".replace(",", ".")
+
+
+async def _dm(bot, uid, metin):
+    try:
+        u = bot.get_user(int(uid)) or await bot.fetch_user(int(uid))
+        await u.send(metin)
+    except Exception:
+        pass
+
+
+def _cuzdan(uid):
+    return _m("v15").eko(0, uid)
+
+
+def _uzat(uid, kademe):
+    v20 = _m("v20")
+    u = str(uid)
+    mevcut = v20.veri["genel"].get(u)
+    z = time.time()
+    baslangic = mevcut if (mevcut and mevcut > z) else z
+    v20.veri["genel"][u] = baslangic + AY
+    v20.veri["gk"][u] = kademe
+    v20.isaretle20()
+
+
+async def abonelik_kontrol(bot):
+    v20, v15 = _m("v20"), _m("v15")
+    z = time.time()
+    for uid, a in list(veri["ab"].items()):
+        try:
+            exp = v20.veri["genel"].get(uid)
+            if exp == 0:                    # sahip kalıcı verdi: abonelik biter
+                veri["ab"].pop(uid, None)
+                continue
+            k = a.get("k", 1)
+            borc = a.get("borc", 0)
+            if borc:
+                e = _cuzdan(uid)
+                if e["bakiye"] >= borc:     # borç para gelince otomatik tahsil edilir
+                    e["bakiye"] -= borc
+                    v15.isaretle()
+                    _uzat(uid, k)
+                    a["borc"], a["vade"] = 0, 0
+                    await _dm(bot, uid, f"✅ PREMIUM borcun (**{_para(borc)} 🪙**) cüzdanından tahsil edildi, üyeliğin 1 ay uzadı.")
+                elif z >= a.get("vade", 0):
+                    alinan = int(e["bakiye"])
+                    e["bakiye"] = 0
+                    v15.isaretle()
+                    v18 = _m("v18")
+                    if v18 is not None:
+                        b = v18.veri["banka"].get("global", {}).get(uid)
+                        if b and b.get("para", 0) > 0:
+                            alinan += int(b["para"])
+                            b["para"] = 0
+                            v18.isaretle18()
+                    veri["ab"].pop(uid, None)
+                    await _dm(bot, uid, f"⚖️ **İCRA!** PREMIUM borcun (**{_para(borc)} 🪙**) vadesinde ödenmedi. İcra memurları cüzdanın ve bankandaki **{_para(alinan)} 🪙** tutarının tamamına el koydu. Abonelik sona erdi.")
+                continue
+            if exp is None:
+                veri["ab"].pop(uid, None)
+                continue
+            if exp - z < 86400 and exp > z and a.get("uyari") != exp:      # 1 gün kala hatırlat
+                a["uyari"] = exp
+                await _dm(bot, uid, f"🔔 PREMIUM üyeliğin yarın **otomatik yenilenecek**: **{_para(_fiyat(k))} 🪙** cüzdanından çekilir. Hazır tut! Yetmezse 3 gün içinde ödemezsen icra gelir.")
+            if exp <= z:
+                f = _fiyat(k)
+                e = _cuzdan(uid)
+                if e["bakiye"] >= f:
+                    e["bakiye"] -= f
+                    v15.isaretle()
+                    _uzat(uid, k)
+                    a["alim"] = z
+                    a["odenen"] = 0         # otomatik yenilemede iade yok
+                    await _dm(bot, uid, f"🔁 PREMIUM otomatik yenilendi: **{_para(f)} 🪙** çekildi, 1 ay uzadı.")
+                else:
+                    a["borc"], a["vade"] = f, z + VADE
+                    await _dm(bot, uid, f"⚠️ PREMIUM yenileme parası yok! **{_para(f)} 🪙** borçlandın. <t:{int(a['vade'])}:R> öncesinde cüzdanına para yatır, yoksa icra memurları cüzdanındaki ve bankandaki her şeye el koyar. (`td!borcum`)")
+        except Exception as ex:
+            print(f"v62 abonelik hatası: {ex!r}")
+    kaydet()
+
+
+async def abonelik_dongu(bot):
+    await bot.wait_until_ready()
+    while not bot.is_closed():
+        try:
+            await abonelik_kontrol(bot)
+        except Exception as ex:
+            print(f"v62 abonelik döngü hatası: {ex!r}")
+        await asyncio.sleep(600)
+
+
+def abonelik_yama(bot):
+    v36 = _m("v36")
+    if v36 is None:
+        return
+    for ad in dir(v36):
+        sinif = getattr(v36, ad)
+        if isinstance(sinif, type) and "satin_al" in sinif.__dict__ and not getattr(sinif, "_v62", False):
+            orj = sinif.satin_al
+
+            async def satin_al(self, uye, ay, kademe=1, odeme="dlax", _orj=orj):
+                v20 = _m("v20")
+                u = str(uye.id)
+                onceki = v20.veri["genel"].get(u)
+                onceki_k = v20.veri["gk"].get(u)
+                once_bakiye = int(_cuzdan(uye.id)["bakiye"])
+                ok, msg = await _orj(self, uye, ay, kademe, odeme)
+                if ok:
+                    odenen = max(0, once_bakiye - int(_cuzdan(uye.id)["bakiye"])) if odeme != "xcoin" else 0
+                    eski = veri["ab"].get(u, {})
+                    veri["ab"][u] = {"k": kademe, "alim": time.time(), "odenen": odenen, "onceki": onceki, "onceki_k": onceki_k,
+                                     "borc": eski.get("borc", 0), "vade": eski.get("vade", 0)}
+                    kaydet()
+                    msg += ("\n⚠️ **Dikkat:** PREMIUM her ay **otomatik yenilenir**, iptal yok. İlk **24 saat** içinde `td!premiumiade` ile iade alabilirsin. "
+                            "Yenileme parasını ödemezsen **3 gün** sonra icra memurları cüzdanındaki ve bankandaki her şeye el koyar.")
+                return ok, msg
+
+            sinif.satin_al = satin_al
+            sinif._v62 = True
+
+
 async def kur(bot, g):
     yukle()
     await bot.add_cog(V62Cog(bot))
+    abonelik_yama(bot)
+    bot.loop.create_task(abonelik_dongu(bot))
     m = sys.modules.get("v20_ai")
     if m is not None and hasattr(m, "HizliAI") and not getattr(m.HizliAI, "_v62", False):
         orj = m.HizliAI.ai_cevapla
