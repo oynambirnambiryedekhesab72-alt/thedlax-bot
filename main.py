@@ -36546,6 +36546,7 @@ import json
 import time
 import sys
 import random
+import asyncio
 
 import discord
 from discord.ext import commands
@@ -36576,6 +36577,84 @@ def hikaye_kontrol(kanal_id, uid, soru):
         _HIKAYE.pop(k, None)
         return True
     return False
+
+
+# ---------------------------------------------------------------- 📖 kitap modu
+KITAP_SISTEM = ("Sen usta bir Türk yazarsın. Kullanıcının isteğine göre TAM 10 SAYFALIK bir hikaye (mini kitap) yaz. "
+                "Hikayenin girişi, gelişmesi, doruk noktası ve sonu olsun; akıcı, edebi, doğru Türkçe kullan; küfür ve müstehcenlik olmasın. "
+                "Biçim KESİN şöyle olacak: ilk satır 'BAŞLIK: <kitap adı>' sonra her sayfadan önce tek başına bir satırda ###SAYFA yaz. "
+                "Her sayfa 550-700 karakter olsun (toplam 10 sayfa). Sayfa numarası, açıklama ya da başka bir şey ekleme.")
+_KITAP_SON = {}       # kişi -> son kitap isteği zamanı
+_KITAP_ISLEM = set()
+KITAP_BEKLEME = 90
+
+
+class KitapView(discord.ui.View):
+    def __init__(self, baslik, sayfalar, yazar_id):
+        super().__init__(timeout=900)
+        self.baslik, self.sayfalar, self.yazar_id, self.i = baslik, sayfalar, yazar_id, 0
+
+    def embed(self):
+        e = discord.Embed(title=f"📖 {self.baslik}", description=self.sayfalar[self.i], color=0xF1C40F)
+        e.set_footer(text=f"Sayfa {self.i + 1}/{len(self.sayfalar)}")
+        return e
+
+    async def interaction_check(self, it):
+        if it.user.id != self.yazar_id:
+            await it.response.send_message("❌ Bu kitabı sadece isteyen kişi çevirebilir.", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(emoji="⏮️", style=discord.ButtonStyle.secondary)
+    async def basa(self, it, b):
+        self.i = 0
+        await it.response.edit_message(embed=self.embed(), view=self)
+
+    @discord.ui.button(emoji="◀️", style=discord.ButtonStyle.primary)
+    async def geri(self, it, b):
+        self.i = (self.i - 1) % len(self.sayfalar)
+        await it.response.edit_message(embed=self.embed(), view=self)
+
+    @discord.ui.button(emoji="▶️", style=discord.ButtonStyle.primary)
+    async def ileri(self, it, b):
+        self.i = (self.i + 1) % len(self.sayfalar)
+        await it.response.edit_message(embed=self.embed(), view=self)
+
+
+def kitap_coz(metin):
+    baslik = "Hikaye"
+    m = re.search(r"BAŞLIK\s*:\s*(.+)", metin)
+    if m:
+        baslik = m.group(1).strip(" *#\"")[:200] or baslik
+    parcalar = [p.strip() for p in metin.split("###SAYFA")[1:] if len(p.strip()) > 30]
+    return baslik, [p[:3800] for p in parcalar[:10]]
+
+
+async def kitap_gonder(kanal, yazar, konu, mesaj=None):
+    if yazar.id in _KITAP_ISLEM:
+        return
+    _KITAP_ISLEM.add(yazar.id)
+    _KITAP_SON[yazar.id] = time.time()
+    try:
+        v37 = sys.modules.get("v37")
+        if v37 is None:
+            return
+        async with kanal.typing():
+            metin, hata = await asyncio.to_thread(v37.gemini_metin, f"Hikaye isteği: {konu[:300]}", KITAP_SISTEM, v37.anahtar_sec(False))
+        baslik, sayfalar = kitap_coz(metin or "")
+        if len(sayfalar) < 3:
+            _KITAP_SON.pop(yazar.id, None)
+            txt = f"kitabı yazamadım ({hata or 'cevap bozuk geldi'}) birazdan tekrar dene"
+            return await (mesaj.reply(txt, mention_author=False) if mesaj else kanal.send(txt))
+        v = KitapView(baslik, sayfalar, yazar.id)
+        if mesaj:
+            await mesaj.reply(embed=v.embed(), view=v, mention_author=False)
+        else:
+            await kanal.send(embed=v.embed(), view=v)
+    except Exception as e:
+        print(f"v62 kitap hatası: {e!r}")
+    finally:
+        _KITAP_ISLEM.discard(yazar.id)
 
 
 SERT = (
@@ -36665,6 +36744,18 @@ class V62Cog(commands.Cog):
         except discord.HTTPException:
             pass
 
+    @commands.command(name="kitap", aliases=["hikayekitap"], usage="<konu>")
+    @commands.guild_only()
+    async def kitap(self, ctx, *, konu: str = ""):
+        """10 sayfalık hikaye kitabı yazar, butonlarla sayfa çevirirsin. Örnek: td!kitap uzayda kaybolan bir kedi"""
+        if not konu.strip():
+            return await ctx.send("Konu yaz: `td!kitap uzayda kaybolan bir kedi` (ya da sohbette \"bana hikaye anlat\" de, otomatik kitap yazarım)")
+        kalan = KITAP_BEKLEME - (time.time() - _KITAP_SON.get(ctx.author.id, 0))
+        if kalan > 0 and not await self.bot.is_owner(ctx.author):
+            return await ctx.send(f"⏳ Kitap yazmak yorucu, **{int(kalan)} sn** sonra tekrar iste.")
+        await ctx.send("📖 10 sayfalık kitabın yazılıyor, birazcık bekle...")
+        await kitap_gonder(ctx.channel, ctx.author, konu, ctx.message)
+
     @commands.command(name="botuyari", usage="[@kişi]")
     @commands.is_owner()
     async def botuyari(self, ctx, uye: discord.User = None):
@@ -36696,6 +36787,12 @@ async def kur(bot, g):
             try:
                 if hikaye_kontrol(kanal_id, kullanici.id, soru or ""):
                     return KITAP
+                ms = kw.get("mesaj")
+                if (ms is not None and HIKAYE_ISTE.search(sadelestir(soru or "")) and len(soru) <= 200
+                        and kullanici.id not in _KITAP_ISLEM
+                        and time.time() - _KITAP_SON.get(kullanici.id, 0) >= KITAP_BEKLEME):
+                    asyncio.get_running_loop().create_task(kitap_gonder(ms.channel, kullanici, soru, ms))
+                    return "bi dakka bekle sana 10 sayfalık kitap yazıyom"
             except Exception:
                 pass
             return await orj(self, kullanici, kanal_id, soru, *a, **kw)
