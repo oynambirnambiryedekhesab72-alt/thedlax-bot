@@ -36637,13 +36637,16 @@ def muzik_uret(tarif, tohum=None):
             return math.sin(ph) - math.sin(3 * ph) / 9 + math.sin(5 * ph) / 25
         return 0.6 * (math.sin(ph) + math.sin(2 * ph) / 2 + math.sin(3 * ph) / 3 + math.sin(4 * ph) / 4)
 
+    TAB = {t: [dalga(t, TP * i / 4096) for i in range(4096)] for t in ("sin", "tri", "saw")}
+
     def nota(bas, sure, f, vol, tur, atak=0.012, son=0.12):
         i0 = int(bas * SR)
         L = int((sure + son) * SR)
         if i0 >= n:
             return
         L = min(L, n - i0)
-        w = TP * f / SR
+        tab = TAB[tur]
+        adim = f * 4096.0 / SR
         at = max(1, int(atak * SR))
         tut = int(sure * SR)
         rl = max(1, L - tut)
@@ -36654,7 +36657,7 @@ def muzik_uret(tarif, tohum=None):
                 e = 1.0 - 0.25 * (k - at) / max(1, tut - at)
             else:
                 e = 0.75 * max(0.0, 1.0 - (k - tut) / rl)
-            buf[i0 + k] += vol * e * dalga(tur, w * k)
+            buf[i0 + k] += vol * e * tab[int(adim * k) & 4095]
 
     def gurultu(bas, sure, vol, ton):
         i0 = int(bas * SR)
