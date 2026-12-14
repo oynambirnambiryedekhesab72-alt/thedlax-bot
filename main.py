@@ -36987,7 +36987,11 @@ class V62Cog(commands.Cog):
     @commands.command(name="muzikyap", aliases=["muzikuret", "besteyap", "bestele"], usage="[tarif: hüzünlü, enerjik, lofi, epik...]")
     @commands.guild_only()
     async def muzikyap(self, ctx, *, tarif: str = ""):
-        """Bot kendi müziğini besteler, mp3 olarak sohbete atar (hiçbir şey diske kaydedilmez). Örnek: td!muzikyap hüzünlü"""
+        """👑 (Sadece Ultra) Bot kendi müziğini besteler, mp3 olarak sohbete atar (diske kaydedilmez). Örnek: td!muzikyap hüzünlü"""
+        sahip = await self.bot.is_owner(ctx.author)
+        v20 = sys.modules.get("v20")
+        if not sahip and (v20 is None or v20.kademe_al(ctx.guild.id, ctx.author.id) != 3):
+            return await ctx.send("👑 Müzik bestelemek sadece **Ultra PREMIUM** üyelere özel! Almak için `td!premiumsatinal ultra`")
         kalan = MUZIK_BEKLEME - (time.time() - _MUZIK_SON.get(ctx.author.id, 0))
         if kalan > 0 and not await self.bot.is_owner(ctx.author):
             return await ctx.send(f"⏳ Besteciyim ama dinlenmem lazım, **{int(kalan)} sn** sonra tekrar iste.")
