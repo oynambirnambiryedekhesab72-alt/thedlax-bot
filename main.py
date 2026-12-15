@@ -37365,7 +37365,7 @@ def anla(tarif, rng):
     # --- ruh hali
     for ks, m in RUHLAR:
         if kelimeler_var(q, ks):
-            if "kip" in m:
+            if "kip" in m and P["kip"] in ("M", "m", "q", "r"):      # makam/dorian gibi özel gamlar ruh haliyle bozulmaz
                 P["kip"] = m["kip"]
             P["bpm"] = int(P["bpm"] * m["bpm"])
             P["yo"] *= m["yo"]
