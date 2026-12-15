@@ -37093,6 +37093,7 @@ import discord
 from discord.ext import commands
 
 # aile: tür listesi  (ad bpm kip; ...)   kip: M majör m minör d dorian p frig/uşşak l lidyen x miksolidyen h hicaz n nihavent b blues q majör pent. r minör pent.
+# aile: tür listesi  (ad bpm kip; ...)   kip: M majör m minör d dorian p frig/uşşak l lidyen x miksolidyen h hicaz n nihavent b blues q majör pent. r minör pent.
 TUR_KAYNAK = """
 house: House 124 m; Deep House 122 m; Tech House 126 m; Progressive House 124 m; Acid House 125 m; Afro House 120 m; Tropical House 100 M; Future House 126 m; Electro House 128 m; Funky House 124 d; Chicago House 122 M; Disco House 122 d; Minimal House 124 m; Latin House 124 m; Garage House 124 M; Bass House 128 m; Melodic House 122 m; Organic House 118 d; Piano House 124 M; Jackin House 126 m; Soulful House 122 d; Vocal House 124 M; Slap House 124 m; Ghetto House 130 m; Hard House 150 m; Italo House 125 M
 techno: Techno 130 m; Minimal Techno 128 m; Detroit Techno 128 m; Acid Techno 135 m; Industrial Techno 140 m; Dub Techno 124 m; Melodic Techno 124 m; Peak Time Techno 132 m; Berlin Techno 132 m; Hypnotic Techno 128 m; Ambient Techno 118 m; Schranz 150 m; Electro 128 m; EBM 120 m; Industrial 125 m; Dark Techno 135 m; Raw Techno 138 m; Warehouse 132 m
@@ -37480,7 +37481,8 @@ def anla(tarif, rng):
 def beste(P):
     """Saf Python sentezleyici. (int16 PCM bayt, bilgi sözlüğü)"""
     import math, array
-    rng = random.Random(P["tohum"] if P.get("tohum") is not None else random.getrandbits(40))
+    seed = P["tohum"] if P.get("tohum") is not None else random.getrandbits(40)
+    rng = random.Random(seed)
     kok = P["kok"] if P.get("kok") is not None else rng.randrange(0, 12)
     gam = SC[P["kip"]]
     L = len(gam)
@@ -37632,7 +37634,7 @@ def beste(P):
                         continue
                     nota(t0 + s * 2 * adim + (adim * sw * 2 if s % 2 else 0), beat * .46, hz(mid(d, ezgi_ok)), ins[3] * (1.0 if not P["solo"] else 1.4), ins[0], ins[1], ins[2], .1)
             elif me == "sparse":
-                rr = random.Random((b // 2) * 7919 + (P["tohum"] or 0) + kok)
+                rr = random.Random((b // 2) * 7919 + seed + kok)
                 for _ in range(rr.choice([2, 3, 3, 4])):
                     s = rr.choice([0, 2, 4, 6, 8, 10, 12])
                     d = kd + rr.choice([0, 2, 4, 4, 5, 7])
@@ -37693,7 +37695,7 @@ def beste(P):
         if k > n - fade:
             v *= (n - k) / fade
         pcm[k] = int(max(-1.0, min(1.0, v)) * 32000)
-    bilgi = {"tur": P["ad"], "bpm": bpm, "ton": f"{NOTALAR[kok]} {SC_AD[P['kip']]}", "sure": int(n / SR), "ses": P["ses"], "cal": P["ins"]}
+    bilgi = {"tur": P["ad"], "bpm": bpm, "ton": f"{NOTALAR[kok]} {SC_AD[P['kip']]}", "sure": int(n / SR), "ses": P["ses"], "cal": P["ins"], "tohum": seed}
     return pcm.tobytes(), bilgi
 
 
@@ -37716,31 +37718,201 @@ async def mp3_yap(P):
     return mp3, bilgi
 
 
+TUR_SEC = ["Pop", "Rock", "Hip Hop", "Trap", "Lofi", "Arabesk", "Türkü", "Halay", "Türk Pop", "Anadolu Rock", "Jazz", "Blues", "Metal", "EDM", "House",
+           "Techno", "Synthwave", "Epic", "Klasik", "Reggae", "Salsa", "Ambient", "Chiptune", "Horror", "Funk"]
+HAVA_SEC = [("🎲 Otomatik", ""), ("😢 Hüzünlü", "hüzünlü"), ("😄 Neşeli", "neşeli"), ("🌑 Karanlık", "karanlık"), ("⚔️ Epik", "epik"), ("💕 Romantik", "romantik"),
+            ("🍃 Sakin", "sakin"), ("😡 Agresif", "agresif"), ("🤡 Komik", "komik")]
+CALGI_SEC = [("🎲 Otomatik", ""), ("🎹 Piyano", "piyano"), ("🎸 Gitar", "gitar"), ("🎻 Keman", "keman"), ("🪕 Saz", "saz"), ("🪈 Flüt / Ney", "flüt"), ("⛪ Org", "org"),
+             ("🎛️ Synth", "synth"), ("🎺 Zurna", "zurna"), ("🎺 Trompet", "trompet"), ("🎻 Çello", "çello"), ("👾 8-bit", "8 bit"), ("🔔 Çan / Zil", "zil")]
+SURELER = [20, 40, 60, 90]
+SESLER = [50, 100, 300, 1000, 10000]
+YANKILAR = [("türe göre", ""), ("bol", "yankılı"), ("yok", "yankısız")]
+
+
+def oto_oku(P):
+    """Panel durumunu serbest metne çevirir (aynı 'anla' motoru kullanılır)."""
+    p = [P["tur"] or "", P["hava"], P["calgi"], f"{P['sure']} saniye", f"ses seviyesi {P['ses']}", YANKILAR[P["yanki"]][1]]
+    if not P["davul"]:
+        p.append("davulsuz")
+    p.append(P["ek"])
+    return " ".join(x for x in p if x)
+
+
+class SerbestModal(discord.ui.Modal, title="Serbest yaz"):
+    def __init__(self, panel):
+        super().__init__()
+        self.panel = panel
+        self.ek = discord.ui.TextInput(label="Ek istekler (tempo, ton, tür karışımı...)", style=discord.TextStyle.paragraph, required=False, max_length=200,
+                                       default=panel.st["ek"], placeholder="örn: 120 bpm, la minör, arabesk trap karışımı, tohum 5")
+        self.add_item(self.ek)
+
+    async def on_submit(self, it):
+        self.panel.st["ek"] = str(self.ek.value).strip()
+        await it.response.edit_message(embed=self.panel.embed(), view=self.panel)
+
+
+class MuzikPanel(discord.ui.View):
+    def __init__(self, cog, uid):
+        super().__init__(timeout=600)
+        self.cog, self.uid = cog, uid
+        self.st = dict(tur="", hava="", calgi="", sure=40, ses=100, yanki=0, davul=True, ek="")
+        s = discord.ui.Select(placeholder="🎼 Tür seç (boşsa rastgele)", options=[discord.SelectOption(label=t, value=t) for t in TUR_SEC], row=0)
+        s.callback = self.sec_tur
+        self.add_item(s)
+        s = discord.ui.Select(placeholder="🎭 Hava seç", options=[discord.SelectOption(label=a, value=v or "-") for a, v in HAVA_SEC], row=1)
+        s.callback = self.sec_hava
+        self.add_item(s)
+        s = discord.ui.Select(placeholder="🎻 Çalgı seç", options=[discord.SelectOption(label=a, value=v or "-") for a, v in CALGI_SEC], row=2)
+        s.callback = self.sec_calgi
+        self.add_item(s)
+        self.guncelle()
+
+    async def interaction_check(self, it):
+        if it.user.id != self.uid:
+            await it.response.send_message("❌ Bu paneli sadece açan kişi kullanabilir. Kendin için `td!muzikyap` yaz.", ephemeral=True)
+            return False
+        return True
+
+    def embed(self):
+        s = self.st
+        e = discord.Embed(title="🎹 Müzik Stüdyosu", color=0xF1C40F,
+                          description="Seçimlerini yap, sonra **🎹 BESTELE**'ye bas. Ne seçmezsen bot kendi karar verir.")
+        e.add_field(name="Tür", value=s["tur"] or "🎲 rastgele")
+        e.add_field(name="Hava", value=s["hava"] or "🎲 otomatik")
+        e.add_field(name="Çalgı", value=s["calgi"] or "🎲 otomatik")
+        e.add_field(name="Süre", value=f"{s['sure']} sn")
+        e.add_field(name="Ses seviyesi", value=str(s["ses"]) + (" ⚠️" if s["ses"] > 500 else ""))
+        e.add_field(name="Yankı / Davul", value=f"{YANKILAR[s['yanki']][0]} / {'var' if s['davul'] else 'yok'}")
+        if s["ek"]:
+            e.add_field(name="Serbest", value=s["ek"], inline=False)
+        e.set_footer(text="Tempo, ton, tür karışımı için ✍️ Serbest yaz'ı kullan • 1000+ tür: td!muziktur")
+        return e
+
+    def guncelle(self):
+        s = self.st
+        self.btn_sure.label = f"Süre: {s['sure']} sn"
+        self.btn_ses.label = f"Ses: {s['ses']}"
+        self.btn_yanki.label = f"Yankı: {YANKILAR[s['yanki']][0]}"
+        self.btn_davul.label = "Davul: var" if s["davul"] else "Davul: yok"
+        self.btn_davul.style = discord.ButtonStyle.success if s["davul"] else discord.ButtonStyle.secondary
+
+    async def yenile(self, it):
+        self.guncelle()
+        await it.response.edit_message(embed=self.embed(), view=self)
+
+    async def sec_tur(self, it):
+        self.st["tur"] = it.data["values"][0]
+        await self.yenile(it)
+
+    async def sec_hava(self, it):
+        v = it.data["values"][0]
+        self.st["hava"] = "" if v == "-" else v
+        await self.yenile(it)
+
+    async def sec_calgi(self, it):
+        v = it.data["values"][0]
+        self.st["calgi"] = "" if v == "-" else v
+        await self.yenile(it)
+
+    @discord.ui.button(emoji="⏱️", label="Süre", style=discord.ButtonStyle.secondary, row=3)
+    async def btn_sure(self, it, b):
+        self.st["sure"] = SURELER[(SURELER.index(self.st["sure"]) + 1) % len(SURELER)]
+        await self.yenile(it)
+
+    @discord.ui.button(emoji="🔊", label="Ses", style=discord.ButtonStyle.secondary, row=3)
+    async def btn_ses(self, it, b):
+        self.st["ses"] = SESLER[(SESLER.index(self.st["ses"]) + 1) % len(SESLER)]
+        await self.yenile(it)
+
+    @discord.ui.button(emoji="🌊", label="Yankı", style=discord.ButtonStyle.secondary, row=3)
+    async def btn_yanki(self, it, b):
+        self.st["yanki"] = (self.st["yanki"] + 1) % len(YANKILAR)
+        await self.yenile(it)
+
+    @discord.ui.button(emoji="🥁", label="Davul", style=discord.ButtonStyle.success, row=3)
+    async def btn_davul(self, it, b):
+        self.st["davul"] = not self.st["davul"]
+        await self.yenile(it)
+
+    @discord.ui.button(emoji="✍️", label="Serbest yaz", style=discord.ButtonStyle.primary, row=4)
+    async def btn_serbest(self, it, b):
+        await it.response.send_modal(SerbestModal(self))
+
+    @discord.ui.button(emoji="🎲", label="Sıfırla", style=discord.ButtonStyle.secondary, row=4)
+    async def btn_sifirla(self, it, b):
+        self.st = dict(tur="", hava="", calgi="", sure=40, ses=100, yanki=0, davul=True, ek="")
+        await self.yenile(it)
+
+    @discord.ui.button(emoji="🎹", label="BESTELE", style=discord.ButtonStyle.danger, row=4)
+    async def btn_bestele(self, it, b):
+        await it.response.defer()
+        P, anlam = anla(oto_oku(self.st), random.Random())
+        await self.cog.uret(it.followup.send, it.user, it.guild, P, anlam)
+
+
+class SonucView(discord.ui.View):
+    def __init__(self, cog, uid, P, anlam, bilgi):
+        super().__init__(timeout=900)
+        self.cog, self.uid, self.P, self.anlam, self.b = cog, uid, P, anlam, bilgi
+
+    async def interaction_check(self, it):
+        if it.user.id != self.uid:
+            await it.response.send_message("❌ Bu besteyi isteyen kişi değiştirebilir. Kendin için `td!muzikyap` yaz.", ephemeral=True)
+            return False
+        return True
+
+    async def tekrar(self, it, P2, anlam):
+        await it.response.defer()
+        await self.cog.uret(it.followup.send, it.user, it.guild, P2, anlam)
+
+    @discord.ui.button(emoji="🔄", label="Yeniden besteler", style=discord.ButtonStyle.primary)
+    async def yeniden(self, it, b):
+        P2 = dict(self.P)
+        P2["tohum"] = None
+        await self.tekrar(it, P2, self.anlam)
+
+    @discord.ui.button(emoji="🔊", label="Sesi ×3", style=discord.ButtonStyle.secondary)
+    async def ses_art(self, it, b):
+        P2 = dict(self.P)
+        P2["tohum"], P2["ses"] = self.b["tohum"], min(10000, self.b["ses"] * 3)
+        await self.tekrar(it, P2, self.anlam + [f"aynı beste, ses {P2['ses']}"])
+
+    @discord.ui.button(emoji="🔉", label="Sesi ÷3", style=discord.ButtonStyle.secondary)
+    async def ses_azal(self, it, b):
+        P2 = dict(self.P)
+        P2["tohum"], P2["ses"] = self.b["tohum"], max(5, self.b["ses"] // 3)
+        await self.tekrar(it, P2, self.anlam + [f"aynı beste, ses {P2['ses']}"])
+
+    @discord.ui.button(emoji="🎛️", label="Stüdyo", style=discord.ButtonStyle.secondary)
+    async def studyo(self, it, b):
+        v = MuzikPanel(self.cog, self.uid)
+        await it.response.send_message(embed=v.embed(), view=v)
+
+
 class V63Cog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
 
-    @commands.command(name="muzikyap", aliases=["muzikuret", "besteyap", "bestele"], usage="<ne istediğini anlat>")
-    @commands.guild_only()
-    async def muzikyap(self, ctx, *, tarif: str = ""):
-        """👑 (Sadece Ultra) Anlattığın müziği bot kendi koduyla besteler, mp3 atar. Örnek: td!muzikyap hüzünlü arabesk keman 60 saniye ses 200 yankılı"""
-        sahip = await self.bot.is_owner(ctx.author)
+    async def ultra_mu(self, kisi, guild):
+        if await self.bot.is_owner(kisi):
+            return True
         v20 = sys.modules.get("v20")
-        if not sahip and (v20 is None or v20.kademe_al(ctx.guild.id, ctx.author.id) != 3):
-            return await ctx.send("👑 Müzik bestelemek sadece **Ultra PREMIUM** üyelere özel! Almak için `td!premiumsatinal ultra`")
-        P, anlam = anla(tarif, random.Random())
+        return v20 is not None and v20.kademe_al(guild.id, kisi.id) == 3
+
+    async def uret(self, send, kisi, guild, P, anlam):
+        if not await self.ultra_mu(kisi, guild):
+            return await send("👑 Müzik bestelemek sadece **Ultra PREMIUM** üyelere özel! Almak için `td!premiumsatinal ultra`")
         bekle = 60 if P["sn"] <= 60 else 120
-        kalan = bekle - (time.time() - _SON.get(ctx.author.id, 0))
-        if kalan > 0 and not sahip:
-            return await ctx.send(f"⏳ Besteciyim ama dinlenmem lazım, **{int(kalan)} sn** sonra tekrar iste.")
+        kalan = bekle - (time.time() - _SON.get(kisi.id, 0))
+        if kalan > 0 and not await self.bot.is_owner(kisi):
+            return await send(f"⏳ Besteciyim ama dinlenmem lazım, **{int(kalan)} sn** sonra tekrar iste.")
         if _KILIT.locked():
-            return await ctx.send("🎹 Şu an başka bir şarkı yazıyorum, birazdan tekrar dene.")
+            return await send("🎹 Şu an başka bir şarkı yazıyorum, birazdan tekrar dene.")
         async with _KILIT:
-            _SON[ctx.author.id] = time.time()
-            durum = await ctx.send(f"🎹 **{P['ad']}** besteliyorum, {10 if P['sn'] <= 40 else 25}-{25 if P['sn'] <= 40 else 60} saniye sürer...")
+            _SON[kisi.id] = time.time()
+            durum = await send(f"🎹 **{P['ad']}** besteliyorum, {10 if P['sn'] <= 40 else 25}-{25 if P['sn'] <= 40 else 60} saniye sürer...")
             try:
-                async with ctx.typing():
-                    mp3, b = await mp3_yap(P)
+                mp3, b = await mp3_yap(P)
                 e = discord.Embed(title=f"🎵 {b['tur']}", color=0xF1C40F)
                 e.description = "🧠 **Anladıklarım:** " + (" • ".join(anlam) if anlam else "tarif vermedin, kendi kafama göre besteledim")
                 e.add_field(name="Tempo", value=f"{b['bpm']} BPM")
@@ -37750,17 +37922,29 @@ class V63Cog(commands.Cog):
                 e.add_field(name="Çalgı", value=b["cal"])
                 if b["ses"] > 500:
                     e.add_field(name="⚠️ Uyarı", value="Ses seviyesi çok yüksek, kulaklıkla dinleme!", inline=False)
-                e.set_footer(text="1000+ tür: td!muziktur • tempo, süre, ton, ses, çalgı, yankı, davul söyleyebilirsin")
-                await ctx.send(embed=e, file=discord.File(io.BytesIO(mp3), filename="beste.mp3"))
+                e.set_footer(text="1000+ tür: td!muziktur • düğmelerle sesi değiştir ya da yeniden beste yaptır")
+                await send(embed=e, file=discord.File(io.BytesIO(mp3), filename="beste.mp3"), view=SonucView(self, kisi.id, P, anlam, b))
             except Exception as ex:
-                _SON.pop(ctx.author.id, None)
+                _SON.pop(kisi.id, None)
                 print(f"v63 müzik hatası: {ex!r}")
-                await ctx.send("❌ Bu sefer beste olmadı, tekrar dene.")
+                await send("❌ Bu sefer beste olmadı, tekrar dene.")
             finally:
                 try:
                     await durum.delete()
-                except discord.HTTPException:
+                except Exception:
                     pass
+
+    @commands.command(name="muzikyap", aliases=["muzikuret", "besteyap", "bestele", "studyo"], usage="[ne istediğini anlat]")
+    @commands.guild_only()
+    async def muzikyap(self, ctx, *, tarif: str = ""):
+        """👑 (Sadece Ultra) Müzik stüdyosu: düğmelerle ya da yazarak bota müzik yaptır. Örnek: td!muzikyap hüzünlü arabesk keman 60 saniye ses 200"""
+        if not await self.ultra_mu(ctx.author, ctx.guild):
+            return await ctx.send("👑 Müzik bestelemek sadece **Ultra PREMIUM** üyelere özel! Almak için `td!premiumsatinal ultra`")
+        if not tarif.strip():
+            v = MuzikPanel(self, ctx.author.id)
+            return await ctx.send(embed=v.embed(), view=v)
+        P, anlam = anla(tarif, random.Random())
+        await self.uret(ctx.send, ctx.author, ctx.guild, P, anlam)
 
     @commands.command(name="muziktur", aliases=["muzikturleri", "turler"], usage="[aranacak kelime]")
     async def muziktur(self, ctx, *, ara: str = ""):
