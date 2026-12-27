@@ -648,9 +648,9 @@ async def on_command_error(ctx, error):
         eksik = ", ".join(error.missing_permissions)
         await ctx.send(f"❌ Benim yetkim eksik: `{eksik}`")
     elif isinstance(error, commands.MissingRequiredArgument):
-        await ctx.send(f"Eksik bilgi girdin. Kullanım: {kullanim}")
+        await ctx.send(f"Eksik bilgi girdin. Kullanım: {kullanim}", view=AiYardimView(ctx.command.qualified_name) if ctx.command else None)
     elif isinstance(error, (commands.BadArgument, commands.BadUnionArgument)):
-        await ctx.send(f"❌ Geçersiz değer girdin. Kullanım: {kullanim}")
+        await ctx.send(f"❌ Geçersiz değer girdin. Kullanım: {kullanim}", view=AiYardimView(ctx.command.qualified_name) if ctx.command else None)
     elif isinstance(error, discord.Forbidden):
         await ctx.send("❌ Discord bu işlemi yapmama izin vermedi (rol sırası ya da yetki sorunu).")
     elif isinstance(error, commands.CommandOnCooldown):
@@ -1884,6 +1884,10 @@ class YardimView(discord.ui.View):
         self.sayfa += 1
         await self.goster(interaction)
 
+    @discord.ui.button(emoji="🤖", label="AI'ye sor", style=discord.ButtonStyle.success, row=4)
+    async def ai_sor(self, interaction, button):
+        await interaction.response.send_modal(AiSoruModal())
+
     @discord.ui.button(emoji="✖️", style=discord.ButtonStyle.danger, row=4)
     async def kapat(self, interaction, button):
         self.stop()
@@ -1908,9 +1912,64 @@ class YardimView(discord.ui.View):
                 pass
 
 
+# ---- AI komut yardımı ----
+def ai_komut_listesi(soru, sinir=40):
+    """Soruyla en çok eşleşen komutları döner (hepsini göndermek çok uzun olur)."""
+    kelimeler = [k for k in re.findall(r"\w+", soru.lower()) if len(k) > 2]
+    puanli = []
+    for k in bot.commands:
+        if k.hidden:
+            continue
+        adlar = " ".join([k.name, *k.aliases]).lower()
+        aciklama = (k.help or k.description or "").split("\n")[0][:100]
+        puan = sum(3 * (x[:4] in adlar) + (x[:4] in aciklama.lower()) for x in kelimeler)
+        puanli.append((-puan, k.name, f"td!{k.name} {k.usage or k.signature} - {aciklama}"))
+    return "\n".join(satir for _, _, satir in sorted(puanli)[:sinir])
+
+
+async def ai_komut_yardimi(kullanici, soru):
+    simdi = time.time()
+    if simdi - ai_son_soru.get(kullanici.id, 0) < AI_BEKLEME:
+        return "⏳ Biraz yavaş, birkaç saniye sonra tekrar dene."
+    ai_son_soru[kullanici.id] = simdi
+    sistem = ("Sen THEDLAX-BOT'un komut yardımcısısın. Kısa ve Türkçe cevap ver. "
+              "Sadece aşağıdaki listedeki komutları öner, komut uydurma; uygun komut yoksa td!help yazmasını söyle. "
+              "Örnek kullanım göster.\n\nKOMUTLAR:\n" + ai_komut_listesi(soru))
+    cevap, hata = await asyncio.to_thread(gemini_istek, [{"role": "user", "parts": [{"text": soru[:500]}]}], sistem)
+    return f"🤖 {cevap}"[:1900] if cevap else f"😵 AI şu an cevap veremiyor. ({hata})"
+
+
+class AiSoruModal(discord.ui.Modal, title="AI Yardım"):
+    soru = discord.ui.TextInput(label="Ne yapmak istiyorsun?", max_length=300,
+                                placeholder="Örn: sunucuda çekiliş nasıl yaparım?")
+
+    async def on_submit(self, interaction):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        cevap = await ai_komut_yardimi(interaction.user, str(self.soru))
+        await interaction.followup.send(cevap, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+
+
+class AiYardimView(discord.ui.View):
+    """Komut yanlış kullanılınca çıkan 'AI yardım' butonu."""
+    def __init__(self, komut):
+        super().__init__(timeout=120)
+        self.komut = komut
+
+    @discord.ui.button(emoji="🤖", label="AI yardım", style=discord.ButtonStyle.success)
+    async def yardim(self, interaction, button):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        cevap = await ai_komut_yardimi(interaction.user, f"{self.komut} komutu nasıl kullanılır?")
+        await interaction.followup.send(cevap, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+
+
 @bot.hybrid_command(name="help", aliases=["yardim", "yardım", "komutlar"])
-async def help_komutu(ctx):
-    """Tüm komutları göster (hareketli menü)"""
+async def help_komutu(ctx, *, soru: str = None):
+    """Tüm komutları göster; soru yazarsan AI yardım eder"""
+    if soru:
+        async with ctx.typing():
+            cevap = await ai_komut_yardimi(ctx.author, soru)
+        await ctx.send(cevap, allowed_mentions=discord.AllowedMentions.none())
+        return
     sayfalar = yardim_sayfalari()
     banner = await yardim_banner_al()
     view = YardimView(ctx.author.id, sayfalar, bot.user, banner=bool(banner))
