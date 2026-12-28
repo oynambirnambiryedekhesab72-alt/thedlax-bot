@@ -81,8 +81,11 @@ except Exception as _tema_hata:
     print(f"Tema yaması uygulanamadı: {_tema_hata!r}")
 
 
-SURUM = "5.0.0"
+SURUM = "5.4.0"
 DEGISIKLIKLER = (
+    "**v5.4**: • 🐷 `td!gsezon` yeni arayüz ve 2. sezonda (1 Ocak) sezon kumbarası • 🏪 `td!isletme`, 🤝 `td!ortak`, 🔨 `td!acikartirma` + `td!artirmateklif`, 🎁 `td!hediyepaketi` "
+    "• 🧾 %10 TDV: PREMIUM, dükkan, rol marketi ve alet geliştirme fiyatlarına eklendi • 💸 `td!gonder` %5 kesinti • 🤖 `td!help` içinde AI yardımı • 📉 Her Cuma %25 indirim "
+    "• 💎 1 Ocak'tan itibaren PREMIUM %50 zamlı, TDV dahil: Pro 165.000, Max 330.000, Ultra 825.000 🪙 (otomatik yenilemeler de yeni fiyattan)\n"
     "**v5.0.0**: • ⚔️ Boss, keşif, lig ve 50 başarım • 💹 Borsa, çiftlik, kredi, loto, servet vergisi, `td!ekonomipanel` • 🔨 Mezat, craft, bağış, günün ürünü • 🏰 Klan, wordle, turnuva, sunucu ligi, vitrin, takvim • 🃏 Kart koleksiyonu, oyuncu pazarı, emlak, şirket • 💼 73 meslek • 🎵 Müzik geri geldi (Audius) • ✨ 110+ yeni animasyonlu emoji • 🛡️ Scam/nuke koruma, güven puanı • 🎄 Yılbaşı etkinlikleri ve 20 Aralık %50 indirim • 🎨 Yeni sarı-siyah tema\n"
     "**v4.9.1**: • 🔁 **X Coin ile Al** butonu artık her satın alımda: PREMIUM, 🛒 dükkan (`td!dukkanal`), rol marketi (`td!satinal`) ve alet geliştirme (`td!gelistir`) • fiyat otomatik hesaplanır (1 🪙 = 1,6 X Coin), hata olursa ödeme iade edilir • 🤖 yapay zeka cevaplarının altındaki butonlar artık kalıcı: süre dolunca kalkmaz, bot yeniden başlasa da son 400 cevapta çalışır\n"
     "**v4.9.0**: • 🔁 X-Coin köprüsü: `td!premiumsatinal` ekranında **X Coin ile Al** butonu (1 🪙 = 1,6 X Coin, günlük limitli, hata olursa otomatik iade)\n"
@@ -1924,7 +1927,7 @@ def indirimli(f):
 def fiyat_yaz(f, sade=False):
     n = indirimli(f)
     yeni = f"{n:,}".replace(",", ".")
-    if n == f:
+    if n >= f:
         return yeni
     return f"{yeni} (%{round(100 - n * 100 / f)})" if sade else f"~~{f:,}~~ {yeni}".replace(",", ".")
 
@@ -2276,10 +2279,10 @@ async def acikartirma(ctx, rol: discord.Role, baslangic: int, dakika: int = 10):
     bitis = time.time() + dakika * 60
     yeni_veri["artirma"][k] = {"g": ctx.guild.id, "rol": rol.id, "fiyat": baslangic, "kim": None, "bitis": bitis}
     _yeni_yaz()
-    await ctx.send(f"🔨 **{rol.name}** açık artırmada! Başlangıç **{_sayi(baslangic)} 🪙**, bitiş <t:{int(bitis)}:R>. `td!teklif <miktar>`")
+    await ctx.send(f"🔨 **{rol.name}** açık artırmada! Başlangıç **{_sayi(baslangic)} 🪙**, bitiş <t:{int(bitis)}:R>. `td!artirmateklif <miktar>`")
 
 
-@bot.command(name="teklif", usage="<miktar>")
+@bot.command(name="artirmateklif", usage="<miktar>")
 @commands.guild_only()
 async def teklif(ctx, miktar: int):
     """🔨 Açık artırmaya teklif ver"""
@@ -2428,7 +2431,7 @@ async def _vergi_dongusu():
     while not bot.is_closed():
         try:
             if "v15" in sys.modules:
-                _vergi_topla()
+                pass   # haftalık vergi kaldırıldı, yerine ürünlerde TDV var
         except Exception as e:
             print(f"vergi hatası: {e!r}")
         await asyncio.sleep(600)
@@ -2444,8 +2447,7 @@ async def _vergi_baslat():
         _vergi_gorevi = asyncio.create_task(_vergi_dongusu())
 
 
-@bot.command(name="vergi", aliases=["vergim"])
-async def vergi(ctx):
+async def _eski_vergi(ctx):
     """🧾 Haftalık vergini gör"""
     await ctx.send(f"🧾 Bu pazartesi tahmini vergin: **{_sayi(_vergi_hesapla(str(ctx.author.id)))} 🪙**\n"
                    f"100.000 üstü servetten haftalık %2, `td!gonder` transferlerinden %5 kesilir.")
@@ -8055,7 +8057,7 @@ class V18(commands.Cog):
         import kopru
         if kopru.KOPRU:   # köprü açıksa iki ödeme seçeneği sun
             return await ctx.send(embed=discord.Embed(title="🛒 Rol Marketi", color=discord.Color.gold(),
-                                  description=f"{rol.mention}\nFiyat: **{para(fiyat)} 🪙** ya da **{para(kopru.KOPRU.diger_fiyat(fiyat))} X Coin**"),
+                                  description=f"{rol.mention}\nFiyat: **{para(fiyat)} 🪙** ya da **{para(kopru.KOPRU.diger_fiyat(fiyat))} X Coin** (%10 TDV dahil)"),
                                   view=RolOdemeView(ctx, rol, fiyat), allowed_mentions=NO_PING)
         bakiye = eko(ctx.guild.id, ctx.author.id)["bakiye"]
         if bakiye < fiyat:
@@ -12131,7 +12133,7 @@ class V22(commands.Cog):
         import kopru
         if kopru.KOPRU:   # köprü açıksa iki ödeme seçeneği sun
             return await ctx.send(embed=discord.Embed(title=f"🔧 {a.capitalize()} geliştirme", color=0xE67E22,
-                                  description=f"Seviye **{lvl} → {lvl + 1}**\nFiyat: **{para(bedel)} 🪙** ya da **{para(kopru.KOPRU.diger_fiyat(bedel))} X Coin**"),
+                                  description=f"Seviye **{lvl} → {lvl + 1}**\nFiyat: **{para(bedel)} 🪙** ya da **{para(kopru.KOPRU.diger_fiyat(bedel))} X Coin** (%10 TDV dahil)"),
                                   view=GelistirOdemeView(ctx, a, lvl, bedel))
         if not bakiye_kontrol(ctx.guild.id, ctx.author.id, bedel):
             return await ctx.send(f"❌ Bir sonraki seviye **{para(bedel)}** 🪙. Bakiyen yetmiyor.")
@@ -15098,6 +15100,17 @@ class V33(commands.Cog):
         if self.duyuruldu:
             return
         self.duyuruldu = True
+        for g in self.bot.guilds:                   # v5.4 duyurusunu TDV bilgisiyle düzelt
+            if "cbtr" not in g.name.lower():
+                continue
+            try:
+                async for m in self.duyuru_kanali(g).history(limit=30):
+                    e = m.embeds[0] if m.author == self.bot.user and m.embeds else None
+                    if e and "v5.4" in (e.title or "") and "TDV" not in (e.description or ""):
+                        await m.edit(embed=G["surum_embed"](True, "5.0.0"))
+                        print("v5.4 duyurusu düzenlendi.")
+            except Exception as hata:
+                print(f"duyuru düzenlenemedi: {hata!r}")
         simdi = G.get("SURUM")
         eski = veri.get("son_surum")
         if not simdi or eski == simdi:
@@ -15110,6 +15123,8 @@ class V33(commands.Cog):
         kaydet()
         gonderilen = 0
         for g in list(self.bot.guilds):
+            if simdi == "5.4.0" and "cbtr" not in g.name.lower():   # v5.4 yalnızca destek sunucusuna
+                continue
             if not ayar(g.id)["guncelleme"]["acik"]:
                 continue
             if await self.duyur(g, eski):
@@ -17469,7 +17484,7 @@ class KademeSec(KilitliView):
             b = m20().KADEMELER[k]
             bakiye = cuzdan_para(interaction.user.id)
             e = discord.Embed(title=f"{b['emoji']} PREMIUM {b['ad']}", color=0xF1C40F,
-                              description=f"1 ay • **{para(getattr(__import__("sys").modules.get("v51"), "kampanya", lambda f: f)(b['fiyat']))} 🪙**\nCüzdanın: **{para(bakiye)} 🪙** " + ("✅" if bakiye >= getattr(__import__("sys").modules.get("v51"), "kampanya", lambda f: f)(b["fiyat"]) else "❌ yetersiz"))
+                              description=f"🧾 %10 TDV dahil • 1 ay • **{para(getattr(__import__("sys").modules.get("v51"), "kampanya", lambda f: f)(b['fiyat']))} 🪙**\nCüzdanın: **{para(bakiye)} 🪙** " + ("✅" if bakiye >= getattr(__import__("sys").modules.get("v51"), "kampanya", lambda f: f)(b["fiyat"]) else "❌ yetersiz"))
             v = SatinOnay(self.cog, self.uye, 1, k)
             await interaction.response.edit_message(embed=e, view=v)
             v.mesaj = interaction.message
@@ -17763,7 +17778,7 @@ class V36(commands.Cog):
         b = m.KADEMELER[k]
         bedel = getattr(__import__("sys").modules.get("v51"), "kampanya", lambda f: f)(b["fiyat"] * ay)
         e = discord.Embed(title=f"{b['emoji']} PREMIUM {b['ad']}", color=0xF1C40F,
-                          description=f"**{ay} ay** • Fiyat: **{para(bedel)} 🪙** (ayı {para(getattr(__import__("sys").modules.get("v51"), "kampanya", lambda f: f)(b['fiyat']))} 🪙, her yerde aynı)\n"
+                          description=f"🧾 %10 TDV dahil • **{ay} ay** • Fiyat: **{para(bedel)} 🪙** (ayı {para(getattr(__import__("sys").modules.get("v51"), "kampanya", lambda f: f)(b['fiyat']))} 🪙, her yerde aynı)\n"
                                       f"Cüzdanın: **{para(bakiye)} 🪙** " + ("✅" if bakiye >= bedel else "❌ yetersiz")
                                       + "\n⚠️ Her ay **otomatik yenilenir**; iade sadece ilk 24 saat. Ödemezsen 3 gün sonra **icra**: cüzdan ve banka haczedilir.")
         v = SatinOnay(self, ctx.author, ay, k)
@@ -30112,7 +30127,7 @@ async def satin_al(uid, no, odeme="dlax"):
                 await kopru.KOPRU.iade_dene(islem_id, uid)   # ürün verilemedi: X Coin geri
             raise
     asyncio.create_task(say(uid, "alisveris"))
-    return True, yazi
+    return True, yazi + f"\n🧾 Ödenen fiyata %10 TDV dahil ({para(fiyat)} 🪙)."
 
 
 # ======================================================================= PASİF KAZANÇ
@@ -30469,7 +30484,7 @@ def dukkan_embed(uid, kat=None):
                                       + "\n".join(f"{ad} — {sum(1 for u in URUNLER.values() if u[2] == t)} ürün" for ad, t in KATEGORILER.values()))
     else:
         ad, tur = KATEGORILER[kat]
-        satir = [f"`{no}` {u[0]} **{u[1]}** — " + (f"~~{para(u[3])}~~ **{para(sys.modules['v51'].indirim(no, u[3]))} 🪙**" if sys.modules['v51'].indirim(no, u[3]) != u[3] else f"**{para(u[3])} 🪙**") + f"\n　_{u[4]}_" for no, u in URUNLER.items() if u[2] == tur]
+        satir = [f"`{no}` {u[0]} **{u[1]}** — " + (f"~~{para(u[3])}~~ **{para(sys.modules['v51'].indirim(no, u[3]))} 🪙**" if sys.modules['v51'].indirim(no, u[3]) < u[3] else f"**{para(sys.modules['v51'].indirim(no, u[3]))} 🪙**") + f"\n　_{u[4]}_" for no, u in URUNLER.items() if u[2] == tur]
         e = discord.Embed(title=f"🛒 {ad}", description="\n".join(satir), color=0xFFCC00)
     e.set_footer(text=f"Satın al: td!dukkanal <numara> • Bakiyen: {para(bakiye)} 🪙 • Altın kazan: td!gorevler")
     return e
@@ -33466,8 +33481,10 @@ def kampanya_aktif():
 def kampanya(fiyat):
     """20 Aralık – 1 Ocak her şey %50; diğer zamanlarda her Cuma %25 indirim."""
     if kampanya_aktif():
-        return max(1, int(fiyat * 0.5))
-    return max(1, int(fiyat * 0.75)) if datetime.datetime.now(TR).weekday() == 4 else fiyat
+        n = max(1, int(fiyat * 0.5))
+    else:
+        n = max(1, int(fiyat * 0.75)) if datetime.datetime.now(TR).weekday() == 4 else fiyat
+    return n + n // 10   # %10 TDV
 
 
 def indirim(no, fiyat):
@@ -33476,7 +33493,7 @@ def indirim(no, fiyat):
         yeni = fiyat
         if no == gunun_urunu():
             yeni = max(1, int(fiyat * (1 - IND_ORAN)))
-        return min(yeni, kampanya(fiyat))
+        return min(yeni + yeni // 10, kampanya(fiyat))   # TDV dahil
     except Exception:
         return fiyat
 
@@ -37759,7 +37776,8 @@ def abonelik_yama(bot):
                     veri["ab"][u] = {"k": kademe, "alim": time.time(), "odenen": odenen, "onceki": onceki, "onceki_k": onceki_k,
                                      "borc": eski.get("borc", 0), "vade": eski.get("vade", 0)}
                     kaydet()
-                    msg += ("\n⚠️ **Dikkat:** PREMIUM her ay **otomatik yenilenir**, iptal yok. İlk **24 saat** içinde `td!premiumiade` ile iade alabilirsin. "
+                    msg += ("\n🧾 Fiyata %10 TDV dahildir."
+                            "\n⚠️ **Dikkat:** PREMIUM her ay **otomatik yenilenir**, iptal yok. İlk **24 saat** içinde `td!premiumiade` ile iade alabilirsin. "
                             "Yenileme parasını ödemezsen **3 gün** sonra icra memurları cüzdanındaki ve bankandaki her şeye el koyar.")
                 return ok, msg
 
