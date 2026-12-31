@@ -211,14 +211,14 @@ class V54Cog(commands.Cog):
         if not PAKETLER:
             return await ctx.send("❌ Paket animasyonları yüklenemedi, biraz sonra tekrar dene.")
         adet = max(1, min(adet, 3))
-        if not al(ctx.author.id, PAKET_FIYAT * adet):
-            return await ctx.send(f"❌ Paket **{para(PAKET_FIYAT)} 🪙**, yetersiz altın.")
+        if not al(ctx.author.id, tdv(PAKET_FIYAT * adet)):
+            return await ctx.send(f"❌ Paket **{para(tdv(PAKET_FIYAT))} 🪙** (TDV dahil), yetersiz altın.")
         k = veri["kart"].setdefault(str(ctx.author.id), {})
         sonuclar = [paket_sonuc() for _ in range(adet)]
         en_iyi = max(sonuclar, key=lambda x: paket_degeri(x[0]))[0]
         toplam_coin = sum(p["coin"] for p, _ in sonuclar)
         ver(ctx.author.id, toplam_coin)
-        satirlar = []
+        satirlar = [f"🧾 %10 TDV dahil: {para(tdv(PAKET_FIYAT * adet))} 🪙"]
         for p, kartlar in sonuclar:
             for kid in kartlar:
                 yeni = k.get(kid, 0) == 0
@@ -309,7 +309,7 @@ class V54Cog(commands.Cog):
                 return await ctx.send("❌ Böyle bir ilan yok.")
             if i["satici"] == uid:
                 return await ctx.send("❌ Kendi ilanını alamazsın, `td!pazar iptal <no>` yaz.")
-            if not al(uid, i["fiyat"]):
+            if not al(uid, tdv(i["fiyat"])):   # alıcı TDV öder, satıcıya etkisi yok
                 return await ctx.send("❌ Yetersiz altın.")
             net = int(i["fiyat"] * 0.95)
             yak(i["fiyat"] - net)
@@ -319,7 +319,7 @@ class V54Cog(commands.Cog):
             p["ilan"].pop(a)
             isaretle()
             ekstra = set_kontrol(uid)
-            return await ctx.send(f"✅ {kart_yaz(i['kart'])} aldın: **-{para(i['fiyat'])} 🪙**" + (" 🎉 Set tamamlandı!" if ekstra else ""))
+            return await ctx.send(f"✅ {kart_yaz(i['kart'])} aldın: **-{para(tdv(i['fiyat']))} 🪙** (%10 TDV dahil)" + (" 🎉 Set tamamlandı!" if ekstra else ""))
         if islem == "iptal":
             i = p["ilan"].get(a)
             if i is None or i["satici"] != uid:
@@ -348,8 +348,8 @@ class V54Cog(commands.Cog):
             ad, em, fiyat = EMLAKLAR[no - 1]
             if e and (no - 1) in e["liste"]:
                 return await ctx.send("❌ Bundan zaten sahipsin.")
-            if not al(uid, fiyat):
-                return await ctx.send(f"❌ **{ad}** {para(fiyat)} 🪙.")
+            if not al(uid, tdv(fiyat)):
+                return await ctx.send(f"❌ **{ad}** {para(tdv(fiyat))} 🪙 (TDV dahil).")
             if e is None:
                 e = veri["emlak"][uid] = {"liste": [], "son": time.time()}
             topla = emlak_birikim(uid)
@@ -358,7 +358,7 @@ class V54Cog(commands.Cog):
             e["liste"].append(no - 1)
             e["son"] = time.time()
             isaretle()
-            return await ctx.send(f"{em} **{ad}** satın aldın! Saatlik gelir: **{para(fiyat * EMLAK_SAAT_ORAN)} 🪙**")
+            return await ctx.send(f"{em} **{ad}** satın aldın (%10 TDV dahil: {para(tdv(fiyat))} 🪙)! Saatlik gelir: **{para(fiyat * EMLAK_SAAT_ORAN)} 🪙**")
         if islem == "topla":
             if not e:
                 return await ctx.send("❌ Emlakın yok. `td!emlak`")

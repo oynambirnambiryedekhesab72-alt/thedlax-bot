@@ -1933,6 +1933,7 @@ def fiyat_yaz(f, sade=False):
 
 
 builtins.fiyat_yaz = fiyat_yaz
+builtins.tdv = lambda f: f + f // 10   # %10 TDV
 
 ZAM_ZAMANI = 1798750800   # 1 Ocak 2027 00:00 (TR)
 
@@ -2191,11 +2192,11 @@ async def isletme(ctx, islem: str = "", tur: str = ""):
     if islem == "kur" and tur in ISLETMELER:
         if i:
             return await ctx.send("Zaten bir işletmen var.")
-        if not _al(ctx.author.id, ISLETMELER[tur][0]):
+        if not _al(ctx.author.id, tdv(ISLETMELER[tur][0])):   # TDV dahil
             return await ctx.send("❌ Yeterli coinin yok.")
         yeni_veri["isletme"][u] = {"tur": tur, "son": time.time()}
         _yeni_yaz()
-        return await ctx.send(f"🏪 **{tur}** kuruldu! Kazancı `td!isletme topla` ile al.")
+        return await ctx.send(f"🏪 **{tur}** kuruldu! (%10 TDV dahil: {_sayi(tdv(ISLETMELER[tur][0]))} 🪙) Kazancı `td!isletme topla` ile al.")
     if not i:
         return await ctx.send("`td!isletme kur kafe` (25.000, günde 1.500) veya `td!isletme kur market` (75.000, günde 5.000)")
     gunluk = ISLETMELER[i["tur"]][1]
@@ -2341,11 +2342,11 @@ async def _artirma_baslat():
 @commands.guild_only()
 async def hediyepaketi(ctx, uye: discord.Member, miktar: int, *, mesaj: str = "İyi günlerde kullan!"):
     """🎁 Arkadaşına hediye paketi gönder (%5 paketleme ücreti)"""
-    ucret = max(1, miktar // 20)
+    ucret = tdv(max(1, miktar // 20))   # paketleme + TDV
     if uye.bot or uye.id == ctx.author.id or not 100 <= miktar <= 1_000_000:
         return await ctx.send("❌ Başka bir kişiye 100 ile 1.000.000 arası gönderebilirsin.")
     if not _al(ctx.author.id, miktar + ucret):
-        return await ctx.send(f"❌ {_sayi(miktar + ucret)} 🪙 gerekli ({_sayi(ucret)} paketleme).")
+        return await ctx.send(f"❌ {_sayi(miktar + ucret)} 🪙 gerekli ({_sayi(ucret)} paketleme, TDV dahil).")
     _ver(uye.id, miktar)
     e = discord.Embed(title="🎁 Hediye paketi!", color=0xF1C40F,
                       description=f"{ctx.author.mention} → {uye.mention}\n**{_sayi(miktar)} 🪙**\n💌 {mesaj[:200]}")
@@ -2451,6 +2452,49 @@ async def _eski_vergi(ctx):
     """🧾 Haftalık vergini gör"""
     await ctx.send(f"🧾 Bu pazartesi tahmini vergin: **{_sayi(_vergi_hesapla(str(ctx.author.id)))} 🪙**\n"
                    f"100.000 üstü servetten haftalık %2, `td!gonder` transferlerinden %5 kesilir.")
+
+
+# ---- 📊 Komut istatistiği ----
+IST_DOSYA = "veri_komutstat.json"
+try:
+    with open(IST_DOSYA, encoding="utf-8") as _f:
+        komut_sayac = json.load(_f)
+except (OSError, ValueError):
+    komut_sayac = {}
+_ist_son_yazim = 0
+
+
+def _ist_yaz():
+    global _ist_son_yazim
+    with open(IST_DOSYA + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(komut_sayac, f)
+    os.replace(IST_DOSYA + ".tmp", IST_DOSYA)
+    _ist_son_yazim = time.time()
+
+
+@bot.listen("on_command_completion")
+async def _ist_say(ctx):
+    ad = ctx.command.qualified_name
+    komut_sayac[ad] = komut_sayac.get(ad, 0) + 1
+    if time.time() - _ist_son_yazim > 60:   # diske dakikada en fazla bir kez
+        _ist_yaz()
+
+
+@bot.command(name="komutistatistik", aliases=["komutstat"])
+@commands.is_owner()
+async def komutistatistik(ctx):
+    """📊 (Bot sahibi) En çok ve hiç kullanılmayan komutlar"""
+    _ist_yaz()
+    adlar = sorted(c.name for c in bot.commands if not c.hidden)
+    en_cok = sorted(komut_sayac.items(), key=lambda x: -x[1])[:15]
+    hic = [a for a in adlar if a not in komut_sayac]
+    e = discord.Embed(title="📊 Komut istatistiği", color=0xF1C40F,
+                      description=f"Toplam **{sum(komut_sayac.values())}** kullanım • sayım bu güncellemeden itibaren")
+    e.add_field(name="🔥 En çok kullanılan 15", inline=False,
+                value="\n".join(f"**{i}.** `{a}` — {n}" for i, (a, n) in enumerate(en_cok, 1))[:1024] or "Henüz veri yok")
+    yazi = ", ".join(hic[:80]) + (f" … ve {len(hic) - 80} komut daha" if len(hic) > 80 else "")
+    e.add_field(name=f"💤 Hiç kullanılmayan ({len(hic)})", value=yazi[:1024] or "Yok", inline=False)
+    await ctx.send(embed=e)
 
 
 # ---- AI komut yardımı ----

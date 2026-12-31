@@ -258,14 +258,14 @@ class V49Cog(commands.Cog):
         sen = l["bilet"].get(uid, 0)
         if sen + adet > LOTO_GUNLUK:
             return await ctx.send(f"❌ Kişi başı günlük en fazla {LOTO_GUNLUK} bilet.")
-        if not al(ctx.author.id, adet * LOTO_BILET):
+        if not al(ctx.author.id, tdv(adet * LOTO_BILET)):
             return await ctx.send("❌ Yetersiz altın.")
         l["bilet"][uid] = sen + adet
         l["pot"] += adet * LOTO_BILET
         if l["pot"] == adet * LOTO_BILET:
             l["pot"] += LOTO_TABAN
         isaretle()
-        await ctx.send(f"🎟️ **{adet} bilet** aldın (toplam {sen + adet}). Havuz: **{para(l['pot'])} 🪙**")
+        await ctx.send(f"🎟️ **{adet} bilet** aldın, %10 TDV dahil (toplam {sen + adet}). Havuz: **{para(l['pot'])} 🪙**")
 
     @commands.command(name="lotocek")
     @commands.is_owner()
@@ -288,11 +288,11 @@ class V49Cog(commands.Cog):
             if len(t) >= TARLA:
                 return await ctx.send(f"❌ {TARLA} tarlan da dolu. Hasat için `td!ciftlik hasat`.")
             tohum, getiri, saat, emoji = MAHSULLER[urun]
-            if not al(ctx.author.id, tohum):
-                return await ctx.send(f"❌ Tohum {para(tohum)} 🪙, yetersiz altın.")
+            if not al(ctx.author.id, tdv(tohum)):
+                return await ctx.send(f"❌ Tohum {para(tdv(tohum))} 🪙 (TDV dahil), yetersiz altın.")
             t.append({"u": urun, "bitis": simdi + saat * 3600})
             isaretle()
-            return await ctx.send(f"{emoji} **{urun}** ekildi! Hasat: <t:{int(simdi + saat * 3600)}:R>")
+            return await ctx.send(f"{emoji} **{urun}** ekildi (%10 TDV dahil: {para(tdv(tohum))} 🪙)! Hasat: <t:{int(simdi + saat * 3600)}:R>")
         if islem == "hasat":
             hazir = [x for x in t if x["bitis"] <= simdi]
             if not hazir:

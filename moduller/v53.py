@@ -292,12 +292,12 @@ class V53Cog(commands.Cog):
                 return await ctx.send("❌ Zaten bir klandasın.")
             if not 3 <= len(ad) <= KLAN_MAX_AD or klan_anahtar(ad) in veri["klan"]:
                 return await ctx.send(f"❌ Klan adı 3-{KLAN_MAX_AD} harf olmalı ve başkasında olmamalı.")
-            if not al(uid, KLAN_KUR):
-                return await ctx.send(f"❌ Klan kurmak **{para(KLAN_KUR)} 🪙**.")
+            if not al(uid, tdv(KLAN_KUR)):
+                return await ctx.send(f"❌ Klan kurmak **{para(tdv(KLAN_KUR))} 🪙** (TDV dahil).")
             veri["klan"][klan_anahtar(ad)] = {"ad": ad, "lider": ctx.author.id, "uyeler": [ctx.author.id], "kasa": 0, "seviye": 1, "kurulus": int(time.time())}
             veri["uye"][uid] = klan_anahtar(ad)
             isaretle()
-            return await ctx.send(f"🛡️ **{ad}** klanı kuruldu! Arkadaşların `td!klan katil {ad}` yazsın.")
+            return await ctx.send(f"🛡️ **{ad}** klanı kuruldu (%10 TDV dahil)! Arkadaşların `td!klan katil {ad}` yazsın.")
         if islem == "katil":
             hedef = veri["klan"].get(klan_anahtar(arg))
             if c:
