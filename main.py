@@ -2717,6 +2717,63 @@ async def ses724(ctx, islem: str = ""):
     await ctx.send("🔊 7/24 ses açık. Kapatmak için `td!724 kapat`.")
 
 
+# ---- 🧭 Komut keşfi: "bunu denedin mi?" + haftada 3 yeni komut görevi ----
+KESIF_DOSYA = "veri_kesif.json"
+KESIF_ONERI = ("gunluk", "haftalik", "calis", "balik", "maden", "ciftlik", "adamasmaca", "askolcer", "avatar", "banner",
+               "gsezon", "isletme", "ortak", "hediyepaketi", "dukkan", "kartpaketi", "gorevler", "takvim", "sat")
+try:
+    with open(KESIF_DOSYA, encoding="utf-8") as _f:
+        kesif = json.load(_f)
+except (OSError, ValueError):
+    kesif = {}
+
+
+@bot.listen("on_command_completion")
+async def _kesif(ctx):
+    ad = ctx.command.qualified_name
+    if ctx.command.hidden:
+        return
+    u = kesif.setdefault(str(ctx.author.id), {"gorulen": [], "hafta": "", "yeni": 0, "oneri": 0})
+    hafta = time.strftime("%G-%V")
+    if u["hafta"] != hafta:
+        u.update(hafta=hafta, yeni=0)
+    satirlar = []
+    if ad not in u["gorulen"]:
+        u["gorulen"].append(ad)
+        if u["yeni"] < 3:
+            u["yeni"] += 1
+            if u["yeni"] < 3:
+                satirlar.append(f"🧭 Keşif görevi **{u['yeni']}/3**: bu hafta 3 yeni komut dene!")
+            elif "v15" in sys.modules:
+                sys.modules["v15"].eko_ekle(0, ctx.author.id, 500)
+                satirlar.append("🎉 Keşif görevi tamam! **+500 🪙**")
+    if time.time() - u["oneri"] > 6 * 3600 and random.random() < 0.25:   # kişiye 6 saatte en fazla bir öneri
+        adaylar = [c for c in (bot.get_command(a) for a in KESIF_ONERI) if c and c.name not in u["gorulen"]]
+        if adaylar:
+            c = random.choice(adaylar)
+            u["oneri"] = time.time()
+            satirlar.append(f"💡 Bunu denedin mi? `td!{c.name}` — {(c.help or '').split(chr(10))[0][:90]}")
+    with open(KESIF_DOSYA + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(kesif, f)
+    os.replace(KESIF_DOSYA + ".tmp", KESIF_DOSYA)
+    if satirlar:
+        try:
+            await ctx.send("\n".join(satirlar), allowed_mentions=discord.AllowedMentions.none())
+        except discord.HTTPException:
+            pass
+
+
+def populer_yazi():
+    """Help için en çok kullanılan 15 komut; veri azsa öneri listesiyle tamamlanır."""
+    sirali = [a for a, _ in sorted(komut_sayac.items(), key=lambda x: -x[1])] + list(KESIF_ONERI)
+    secilen = []
+    for a in sirali:
+        c = bot.get_command(a)
+        if c and not c.hidden and "sahib" not in (c.help or "").lower() and c.name not in secilen:
+            secilen.append(c.name)
+    return "🔥 **Popüler:** " + " ".join(f"`td!{a}`" for a in secilen[:15])
+
+
 # ---- AI komut yardımı ----
 import math
 import os
@@ -2823,10 +2880,10 @@ async def help_komutu(ctx, *, soru: str = None):
     banner = await yardim_banner_al()
     view = YardimView(ctx.author.id, sayfalar, bot.user, banner=bool(banner))
     if banner:
-        view.mesaj = await ctx.send(embed=view.embed_yap(), view=view,
+        view.mesaj = await ctx.send(populer_yazi(), embed=view.embed_yap(), view=view,
                                     file=discord.File(io.BytesIO(banner), filename="yardim.gif"))
     else:
-        view.mesaj = await ctx.send(embed=view.embed_yap(), view=view)
+        view.mesaj = await ctx.send(populer_yazi(), embed=view.embed_yap(), view=view)
 
 
 # ----------------------------------------------------------------------
