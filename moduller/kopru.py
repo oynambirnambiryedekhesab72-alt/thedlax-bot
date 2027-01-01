@@ -31,6 +31,7 @@ ZAMAN_TOLERANS = 120               # saniye: bundan eski/ileri istekler reddedil
 ISTEK_ZAMAN_ASIMI = 10             # saniye
 SAKLAMA_GUN = 30                   # işlem kayıtları bu kadar gün tutulur
 MAX_MIKTAR = 100_000_000
+X_ZORLUK = 5                       # Dlax botunda X Coin ile alışveriş kaç kat pahalı
 
 KOPRU = None   # bot başlarken Kopru.ortamdan(...) sonucu buraya konur (None = köprü kapalı)
 
@@ -67,7 +68,8 @@ class Kopru:
     def diger_fiyat(self, fiyat_yerel):
         """Bu botun coin'iyle yazılan fiyatın karşı botun coin'indeki karşılığı (yukarı yuvarlanır)."""
         if self.taraf == "dlax":
-            return math.ceil(fiyat_yerel * self.kur)      # Dlax -> X
+            # X Coin kazanmak daha kolay olduğu için x5. Kur değişmez, karşı botta ayar gerekmez.
+            return math.ceil(fiyat_yerel * self.kur) * X_ZORLUK
         return math.ceil(fiyat_yerel / self.kur)          # X -> Dlax
 
     @classmethod

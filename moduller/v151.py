@@ -19,6 +19,7 @@ import shlex
 import shutil
 import random
 import asyncio
+import builtins
 import hashlib
 import platform
 import zipfile
@@ -655,6 +656,8 @@ class Oynatici:
         except asyncio.CancelledError:
             return
         vc = self.guild.voice_client
+        if str(self.guild.id) in getattr(builtins, "nobet", {}):
+            return
         if vc and vc.is_connected() and not vc.is_playing() and not vc.is_paused() and not self.kuyruk:
             await self.yaz("👋 Uzun süredir çalan bir şey olmadığı için kanaldan ayrıldım.")
             try:
@@ -718,6 +721,8 @@ class Oynatici:
                 self.baslangic = time.time()
                 self.duraklama = 0.0
                 self.durak_zaman = None
+                if getattr(vc.source, "nobet", False):
+                    vc.stop()                    # 7/24 sesi susturup şarkıyı çal
                 vc.play(src, after=self.bitti)
                 await self.np_gonder(sarki)
                 return
@@ -1072,7 +1077,7 @@ class V151(commands.Cog):
                 await o.temizle()
             return
         vc = guild.voice_client
-        if vc is None or uye.bot:
+        if vc is None or uye.bot or str(guild.id) in getattr(builtins, "nobet", {}):
             return
         if before.channel == vc.channel and after.channel != vc.channel:
             if any(not m.bot for m in vc.channel.members):

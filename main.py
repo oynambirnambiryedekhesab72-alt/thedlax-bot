@@ -1964,6 +1964,10 @@ async def _coin_once(ctx):
 @bot.listen("on_command_completion")
 async def _coin_sonra(ctx):
     once, sonra = _onceki_bakiye.pop(ctx.message.id, None), _bakiye(ctx.author.id)
+    if once is not None and ctx.command.name in KUMBARA_KAZANDIRAN:
+        yazi = bilet_ilerle(ctx.author.id, sonra - once)
+        if yazi:
+            await ctx.send(yazi)
     if once is not None and ctx.command.name in KUMBARA_KAZANDIRAN and kumbara_ekle(sonra - once):
         await ctx.send("🐷🎉 **KUMBARA DOLDU!** Herkese 1 gün Pro + 10 AI hakkı + 3 ses hakkı + 1.000 🪙 verildi!")
         sonra = _bakiye(ctx.author.id)
@@ -2108,6 +2112,12 @@ class SezonView(discord.ui.View):
     @discord.ui.button(label="Ödüller", emoji="🎁", style=discord.ButtonStyle.secondary)
     async def oduller(self, interaction, button):
         await self._sayfa(interaction, "odul")
+
+    @discord.ui.button(label="Bilet", emoji="🎫", style=discord.ButtonStyle.primary)
+    async def bilet(self, interaction, button):
+        if time.time() < ZAM_ZAMANI:
+            return await interaction.response.send_message("🎫 Sezon bileti **1 Ocak 00:00**'da açılıyor!", ephemeral=True)
+        await interaction.response.edit_message(embed=bilet_embed(interaction.user.id), attachments=[])
 
     @discord.ui.button(label="Kumbara", emoji="🐷", style=discord.ButtonStyle.success)
     async def kumbara_mod(self, interaction, button):
@@ -2495,6 +2505,216 @@ async def komutistatistik(ctx):
     yazi = ", ".join(hic[:80]) + (f" … ve {len(hic) - 80} komut daha" if len(hic) > 80 else "")
     e.add_field(name=f"💤 Hiç kullanılmayan ({len(hic)})", value=yazi[:1024] or "Yok", inline=False)
     await ctx.send(embed=e)
+
+
+# ---- 🎫 Sezon bileti: 90 adım, 1 Ocak'tan itibaren, her ay sıfırlanır ----
+BILET_DOSYA = "veri_bilet.json"
+BILET_ADIM, BILET_PUAN = 90, 300                 # adım başına 300 puan = 300 coin kazanmak
+BILET_PREMIUM_CARPAN = 2                         # Pro, Max, Ultra: coin ve AI ödülü x2
+try:
+    with open(BILET_DOSYA, encoding="utf-8") as _f:
+        bilet_veri = json.load(_f)
+except FileNotFoundError:
+    bilet_veri = {"ay": "", "puan": {}}
+
+
+def _bilet_yaz():
+    with open(BILET_DOSYA + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(bilet_veri, f)
+    os.replace(BILET_DOSYA + ".tmp", BILET_DOSYA)
+
+
+def _bilet_ay():
+    ay = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3))).strftime("%Y-%m")
+    if bilet_veri["ay"] != ay:
+        bilet_veri.update(ay=ay, puan={})
+
+
+def _bilet_kademe(uid):
+    v20 = sys.modules.get("v20")
+    bitis = v20.veri["genel"].get(str(uid)) if v20 else None
+    if bitis is not None and (bitis == 0 or bitis > time.time()):
+        k = v20.veri["gk"].get(str(uid), 2)
+        return k if k in (1, 2, 3) else 2
+    return 0
+
+
+BILET_AD = {"coin": "🪙", "ai": "AI hakkı", "ses": "ses hakkı", "paket": "kart paketi", "pro": "gün Pro", "max": "gün Max"}
+
+
+def bilet_odulu(adim):
+    """Adımın ödülleri: {tür: miktar}"""
+    if adim == BILET_ADIM:
+        return {"coin": 3000, "ai": 10, "paket": 3, "max": 3}
+    odul = {"coin": 500, "ai": 5, "ses": 3} if adim % 10 == 0 else {"paket": 1} if adim % 5 == 0 else {"coin": 50}
+    if adim == 45:
+        odul["pro"] = 3
+    return odul
+
+
+def bilet_yazi(odul):
+    return " + ".join(f"{n} {BILET_AD[t]}" for t, n in odul.items() if n)
+
+
+def _bilet_katla(uid, odul):
+    """Pro, Max, Ultra: coin, AI, ses ve paket x2 (premium günleri katlanmaz)."""
+    if not _bilet_kademe(uid):
+        return dict(odul)
+    return {t: n if t in ("pro", "max") else n * BILET_PREMIUM_CARPAN for t, n in odul.items()}
+
+
+def _bilet_ver(uid, odul):
+    v15, v20 = sys.modules["v15"], sys.modules.get("v20")
+    v45, v54 = sys.modules.get("v45"), sys.modules.get("v54")
+    if odul.get("coin"):
+        v15.eko_ekle(0, uid, odul["coin"])
+    if v45:
+        for tur in ("ai", "ses"):
+            if odul.get(tur):
+                v45.env(uid)["kredi"][tur] += odul[tur]
+        getattr(v45, "isaretle", lambda: None)()
+    if odul.get("paket") and v54 and v54.PAKETLER:
+        kartlarim = v54.veri["kart"].setdefault(str(uid), {})
+        for _ in range(odul["paket"]):
+            for kart in v54.paket_sonuc()[1]:
+                kartlarim[kart] = kartlarim.get(kart, 0) + 1
+        v54.isaretle()
+    for tur, kademe in (("pro", 1), ("max", 2)):
+        if odul.get(tur) and v20:
+            u, z = str(uid), time.time()
+            bitis = v20.veri["genel"].get(u)
+            if bitis == 0:                           # süresiz üyeye dokunma
+                continue
+            if bitis and bitis > z:                  # üyenin kendi kademesi uzar
+                v20.veri["genel"][u] = bitis + odul[tur] * 86400
+            else:
+                v20.veri["genel"][u], v20.veri["gk"][u] = z + odul[tur] * 86400, kademe
+            getattr(v20, "isaretle20", lambda: None)()
+
+
+def bilet_ilerle(uid, kazanc):
+    """Kazanılan coin kadar ilerletir, açılan ödülleri verir. Mesaj döner ya da None."""
+    if time.time() < ZAM_ZAMANI or kazanc <= 0:
+        return None
+    _bilet_ay()
+    u = str(uid)
+    eski = bilet_veri["puan"].get(u, 0)
+    yeni = min(BILET_ADIM * BILET_PUAN, eski + int(kazanc))
+    bilet_veri["puan"][u] = yeni
+    _bilet_yaz()                                     # önce kaydet: ödül iki kez verilmesin
+    adimlar = range(eski // BILET_PUAN + 1, yeni // BILET_PUAN + 1)
+    if not adimlar:
+        return None
+    toplam = {}
+    for adim in adimlar:
+        for t, n in _bilet_katla(uid, bilet_odulu(adim)).items():
+            toplam[t] = toplam.get(t, 0) + n
+    _bilet_ver(uid, toplam)
+    return f"🎫 Sezon bileti **{adimlar[-1]}/{BILET_ADIM}**! Ödül: **{bilet_yazi(toplam)}**"
+
+
+def bilet_embed(uid):
+    _bilet_ay()
+    puan = bilet_veri["puan"].get(str(uid), 0)
+    adim = puan // BILET_PUAN
+    dolu = adim * 15 // BILET_ADIM
+    e = discord.Embed(title="🎫 Sezon bileti", color=0xF1C40F,
+                      description=f"{'🟨' * dolu}{'⬛' * (15 - dolu)}\n**Adım {adim}/{BILET_ADIM}**"
+                      + (" • ödüllerin **x2**" if _bilet_kademe(uid) else ""))
+    if adim < BILET_ADIM:
+        e.add_field(name="Sonraki adım", inline=False,
+                    value=f"**{BILET_PUAN - puan % BILET_PUAN} 🪙** daha kazan → {bilet_yazi(_bilet_katla(uid, bilet_odulu(adim + 1)))}")
+        for ozel in (45, BILET_ADIM):
+            if adim < ozel:
+                e.add_field(name=f"⭐ {ozel}. adım", inline=False, value=bilet_yazi(_bilet_katla(uid, bilet_odulu(ozel))))
+                break
+    e.set_footer(text="Ödüller otomatik gelir • Pro, Max, Ultra x2 • her ay sıfırlanır")
+    return e
+
+
+# ---- 🔊 7/24 ses: kanalda kalır, boştayken ses724.m4a döngüde çalar ----
+NOBET_DOSYA, NOBET_SES = "veri_724.json", "ses724.m4a"
+try:
+    with open(NOBET_DOSYA, encoding="utf-8") as _f:
+        nobet = json.load(_f)                    # sunucu id -> ses kanalı id
+except (OSError, ValueError):
+    nobet = {}
+builtins.nobet = nobet                           # müzik modülü bu sunuculardan ayrılmaz
+
+
+def _nobet_yaz():
+    with open(NOBET_DOSYA, "w", encoding="utf-8") as f:
+        json.dump(nobet, f)
+
+
+async def _nobet_cal(gid, kid):
+    guild = bot.get_guild(int(gid))
+    kanal = guild.get_channel(kid) if guild else None
+    if kanal is None:
+        return
+    vc = guild.voice_client
+    if vc is None:
+        vc = await kanal.connect(self_deaf=True)
+    if not vc.is_connected() or vc.is_playing() or vc.is_paused() or not os.path.exists(NOBET_SES):
+        return
+    muzik = sys.modules.get("v151")
+    yol = muzik.ffmpeg_yolu() if muzik else "ffmpeg"
+    ses = discord.PCMVolumeTransformer(
+        discord.FFmpegPCMAudio(NOBET_SES, executable=yol, before_options="-stream_loop -1", options="-vn"), volume=0.5)
+    ses.nobet = True                             # biri şarkı açınca bu durdurulur
+    vc.play(ses)
+
+
+async def _nobet_dongusu():
+    while not bot.is_closed():
+        for gid, kid in list(nobet.items()):
+            try:
+                await _nobet_cal(gid, kid)
+            except Exception as e:
+                print(f"7/24 ses hatası: {e!r}")
+        await asyncio.sleep(20)
+
+
+_nobet_gorevi = None
+
+
+@bot.listen("on_ready")
+async def _nobet_baslat():
+    global _nobet_gorevi
+    if _nobet_gorevi is None or _nobet_gorevi.done():
+        _nobet_gorevi = asyncio.create_task(_nobet_dongusu())
+
+
+@bot.command(name="724")
+@commands.guild_only()
+@commands.is_owner()
+async def ses724(ctx, islem: str = ""):
+    """🔊 (Bot sahibi) 7/24 ses: td!724 (ses dosyası ekleyebilirsin) | td!724 kapat"""
+    gid = str(ctx.guild.id)
+    if islem == "kapat":
+        nobet.pop(gid, None)
+        _nobet_yaz()
+        if ctx.voice_client:
+            await ctx.voice_client.disconnect()
+        return await ctx.send("🔇 7/24 ses kapatıldı.")
+    if ctx.message.attachments:
+        ek = ctx.message.attachments[0]
+        if not ek.filename.lower().endswith((".m4a", ".mp3", ".ogg", ".wav")) or ek.size > 15_000_000:
+            return await ctx.send("❌ En fazla 15 MB m4a, mp3, ogg ya da wav ekle.")
+        await ek.save(NOBET_SES)
+    if not os.path.exists(NOBET_SES):
+        return await ctx.send("🎵 Önce ses dosyasını ekleyerek `td!724` yaz.")
+    if not ctx.author.voice:
+        return await ctx.send("❌ Önce bir ses kanalına gir.")
+    nobet[gid] = ctx.author.voice.channel.id
+    _nobet_yaz()
+    vc = ctx.voice_client
+    if vc:
+        await vc.move_to(ctx.author.voice.channel)
+        if getattr(vc.source, "nobet", False):
+            vc.stop()                            # yeni dosya hemen başlasın
+    await _nobet_cal(gid, nobet[gid])
+    await ctx.send("🔊 7/24 ses açık. Kapatmak için `td!724 kapat`.")
 
 
 # ---- AI komut yardımı ----
