@@ -191,7 +191,7 @@ class V34(commands.Cog):
         return g.me.top_role > hedef.top_role
 
     async def denetim(self, guild, eylem, hedef_id):
-        if not guild.me.guild_permissions.view_audit_log:
+        if guild.me is None or not guild.me.guild_permissions.view_audit_log:   # bot sunucudan çıkarken me boş olur
             return None, None
         try:
             async for e in guild.audit_logs(limit=6, action=eylem):

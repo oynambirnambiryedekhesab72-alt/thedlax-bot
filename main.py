@@ -2685,7 +2685,7 @@ async def _nobet_baslat():
         _nobet_gorevi = asyncio.create_task(_nobet_dongusu())
 
 
-@bot.command(name="724")
+@bot.command(name="724", hidden=True)   # yalnızca sahip; yardım menülerinde görünmez
 @commands.guild_only()
 @commands.is_owner()
 async def ses724(ctx, islem: str = ""):
