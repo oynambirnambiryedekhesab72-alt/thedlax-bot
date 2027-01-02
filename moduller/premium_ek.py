@@ -94,3 +94,70 @@ async def sadakat(ctx):
     odul = {"coin": 3000 * n, "ai": 10 * n, "paket": n}
     _bilet_ver(uid, odul)
     await ctx.send(f"🔥 **{k['alinan']}. ay sadakat ödülün:** {bilet_yazi(odul)}")
+
+
+# ---- Kazanç bonusu ve hızlı sezon bileti ----
+KAZANC_BONUS = {1: 0.10, 2: 0.25, 3: 0.50}
+BILET_HIZ = {0: 1, 1: 1.25, 2: 1.5, 3: 2}
+if "_bilet_ilerle_asil" not in globals():
+    _bilet_ilerle_asil = bilet_ilerle
+
+
+def bilet_ilerle(uid, kazanc):
+    """Kazanç komutlarından sonra çağrılır: premium bonusu verir, bileti hızlı ilerletir."""
+    k = _bilet_kademe(uid)
+    yazi = []
+    if k and kazanc > 0:
+        bonus = int(kazanc * KAZANC_BONUS[k])
+        if bonus:
+            sys.modules["v15"].eko_ekle(0, uid, bonus)
+            yazi.append(f"💎 Premium kazanç bonusu: **+{bonus} 🪙**")
+    bilet = _bilet_ilerle_asil(uid, int(kazanc * BILET_HIZ[k]))
+    if bilet:
+        yazi.append(bilet)
+    return "\n".join(yazi) or None
+
+
+# ---- Haftalık paket ve arkadaşa hediye Pro ----
+HAFTALIK_PAKET = {1: {"coin": 2000, "paket": 1}, 2: {"coin": 5000, "paket": 2, "ai": 20}, 3: {"coin": 12000, "paket": 4, "ai": 50, "ses": 20}}
+HEDIYE_HAK = {2: 1, 3: 3}          # ayda kaç arkadaşa 1 gün Pro verilebilir
+
+
+@bot.command(name="premiumhaftalik", aliases=["phaftalik"])
+async def premiumhaftalik(ctx):
+    """🎁 Premium üyelere haftalık paket"""
+    uid = ctx.author.id
+    k = _bilet_kademe(uid)
+    if not k:
+        return await ctx.send("🎁 Haftalık paket premium üyelere özel: `td!premiumsatinal`")
+    if sadakat_veri.get("_hediye", {}).get(f"alan:{uid}:{time.strftime('%Y-%m')}"):
+        return await ctx.send("🎁 Hediye Pro ile haftalık paket alınamaz (hediye aldığın ay).")
+    kayit = sadakat_veri.setdefault("_haftalik", {})
+    if time.time() - kayit.get(str(uid), 0) < 7 * 86400:
+        return await ctx.send(f"⏳ Sıradaki paket: <t:{int(kayit[str(uid)] + 7 * 86400)}:R>")
+    kayit[str(uid)] = time.time()
+    _sadakat_yaz()
+    _bilet_ver(uid, HAFTALIK_PAKET[k])
+    await ctx.send(f"🎁 **Haftalık premium paketin:** {bilet_yazi(HAFTALIK_PAKET[k])}")
+
+
+@bot.command(name="prohediye", usage="@kişi")
+@commands.guild_only()
+async def prohediye(ctx, uye: discord.Member):
+    """💝 Max ve Ultra: arkadaşına 1 gün Pro hediye et"""
+    uid = ctx.author.id
+    hak = HEDIYE_HAK.get(_bilet_kademe(uid), 0)
+    if not hak:
+        return await ctx.send("💝 Bu özellik Max ve Ultra üyelere özel.")
+    if uye.bot or uye.id == uid or _bilet_kademe(uye.id):
+        return await ctx.send("❌ Premiumu olmayan başka bir kişi seç.")
+    ay = time.strftime("%Y-%m")
+    kayit = sadakat_veri.setdefault("_hediye", {})
+    verilen = kayit.get(f"{uid}:{ay}", 0)
+    alan = f"alan:{uye.id}:{ay}"
+    if verilen >= hak or kayit.get(alan):
+        return await ctx.send("❌ Bu ayki hakkın bitti ya da bu kişi bu ay zaten hediye aldı.")
+    kayit[f"{uid}:{ay}"], kayit[alan] = verilen + 1, 1
+    _sadakat_yaz()
+    _bilet_ver(uye.id, {"pro": 1})
+    await ctx.send(f"💝 {uye.mention}, {ctx.author.mention} sana **1 gün Pro** hediye etti! (kalan hakkı: {hak - verilen - 1})")
