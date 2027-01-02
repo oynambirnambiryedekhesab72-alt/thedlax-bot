@@ -2904,6 +2904,11 @@ async def _iade_butonlari():
     bot.add_dynamic_items(IadeKarar)
 
 
+# ---- ⚙️ 30 otomasyon (moduller/oto.py) ----
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "moduller", "oto.py"), encoding="utf-8") as _f:
+    exec(compile(_f.read(), "moduller/oto.py", "exec"), globals())
+
+
 # ---- AI komut yardımı ----
 import math
 import os
