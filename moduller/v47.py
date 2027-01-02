@@ -340,6 +340,9 @@ class V47Cog(commands.Cog):
         if veri["kasa"].get(uid) == bugun():
             return await ctx.send("📦 Bugünkü kasanı zaten açtın, yarın tekrar gel.")
         veri["kasa"][uid] = bugun()
+        ek = premium_kasa(ctx.author.id)
+        if ek:
+            await ctx.send(ek)
         _s48("kasa", ctx.author.id)
         isaretle()
         c = carpan() * prem(ctx.author.id)

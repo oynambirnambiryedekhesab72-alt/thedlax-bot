@@ -999,7 +999,7 @@ class V15(commands.Cog):
         if miktar > e["bakiye"]:
             return await ctx.send(f"❌ Yeterli paran yok (bakiye: {para(e['bakiye'])} 🪙).")
         e["bakiye"] -= miktar
-        kesinti = int(miktar * 0.05)                       # transfer vergisi
+        kesinti = int(miktar * transfer_orani(ctx.author.id))   # premium üyeye indirimli
         eko_ekle(ctx.guild.id, uye.id, miktar - kesinti)
         await ctx.send(
             f"💸 {ctx.author.mention} → {uye.mention}: **{para(miktar - kesinti)} 🪙** gönderdi (🧾 vergi: {para(kesinti)}).",

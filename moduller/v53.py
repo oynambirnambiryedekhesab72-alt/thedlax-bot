@@ -138,7 +138,7 @@ def klan_of(uid):
 
 
 def klan_kapasite(c):
-    return 10 + 5 * c["seviye"]
+    return 10 + 5 * c["seviye"] + KLAN_EK_UYE[premium_kademe(c["lider"])]   # premium lidere ek yer
 
 
 def klan_puan(c):

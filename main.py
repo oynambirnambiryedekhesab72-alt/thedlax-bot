@@ -2745,8 +2745,9 @@ async def _kesif(ctx):
             if u["yeni"] < 3:
                 satirlar.append(f"🧭 Keşif görevi **{u['yeni']}/3**: bu hafta 3 yeni komut dene!")
             elif "v15" in sys.modules:
-                sys.modules["v15"].eko_ekle(0, ctx.author.id, 500)
-                satirlar.append("🎉 Keşif görevi tamam! **+500 🪙**")
+                odul = (500, 750, 1000, 1500)[_bilet_kademe(ctx.author.id)]
+                sys.modules["v15"].eko_ekle(0, ctx.author.id, odul)
+                satirlar.append(f"🎉 Keşif görevi tamam! **+{odul} 🪙**")
     if time.time() - u["oneri"] > 6 * 3600 and random.random() < 0.25:   # kişiye 6 saatte en fazla bir öneri
         adaylar = [c for c in (bot.get_command(a) for a in KESIF_ONERI) if c and c.name not in u["gorulen"]]
         if adaylar:
@@ -2909,6 +2910,8 @@ with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "moduller", "
     exec(compile(_f.read(), "moduller/oto.py", "exec"), globals())
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "moduller", "sikayet.py"), encoding="utf-8") as _f:   # DM şikayet kutusu
     exec(compile(_f.read(), "moduller/sikayet.py", "exec"), globals())
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "moduller", "premium_ek.py"), encoding="utf-8") as _f:   # ek premium avantajları
+    exec(compile(_f.read(), "moduller/premium_ek.py", "exec"), globals())
 
 
 # ---- AI komut yardımı ----

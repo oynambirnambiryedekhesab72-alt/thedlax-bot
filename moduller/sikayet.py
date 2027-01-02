@@ -52,7 +52,7 @@ class GenelSikayetModal(discord.ui.Modal, title="Şikayet kutusu"):
         view = discord.ui.View(timeout=None)
         view.add_item(CevaplaButonu(kisi.id))
         sahip = (await bot.application_info()).owner
-        await sahip.send(f"📮 **Yeni şikayet** — {discord.utils.escape_markdown(str(kisi))} (<@{kisi.id}>)\n{self.yazi}",
+        await sahip.send(f"{'⭐ **ÖNCELİKLİ** ' if _bilet_kademe(kisi.id) else ''}📮 **Yeni şikayet** — {discord.utils.escape_markdown(str(kisi))} (<@{kisi.id}>)\n{self.yazi}",
                          view=view, allowed_mentions=discord.AllowedMentions.none())
         await interaction.followup.send("📨 Şikayetin iletildi. Cevap gelince buradan yazacağım.")
 
