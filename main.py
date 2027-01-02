@@ -2907,6 +2907,8 @@ async def _iade_butonlari():
 # ---- ⚙️ 30 otomasyon (moduller/oto.py) ----
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "moduller", "oto.py"), encoding="utf-8") as _f:
     exec(compile(_f.read(), "moduller/oto.py", "exec"), globals())
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "moduller", "sikayet.py"), encoding="utf-8") as _f:   # DM şikayet kutusu
+    exec(compile(_f.read(), "moduller/sikayet.py", "exec"), globals())
 
 
 # ---- AI komut yardımı ----
