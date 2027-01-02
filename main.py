@@ -2774,6 +2774,136 @@ def populer_yazi():
     return "🔥 **Popüler:** " + " ".join(f"`td!{a}`" for a in secilen[:15])
 
 
+# ---- 📮 Süresi geçen premium iadesi: DM "premium iadesi" -> şikayet kutusu -> sahip onayı ----
+IADE_DOSYA = "veri_iadetalep.json"
+try:
+    with open(IADE_DOSYA, encoding="utf-8") as _f:
+        iade_talep = json.load(_f)                 # kullanıcı id -> talep nedeni
+except FileNotFoundError:
+    iade_talep = {}
+
+
+def _iade_yaz():
+    with open(IADE_DOSYA, "w", encoding="utf-8") as f:
+        json.dump(iade_talep, f)
+
+
+def _iade_kayit(uid):
+    v62 = sys.modules.get("v62")
+    return v62.veri["ab"].get(str(uid)) if v62 else None
+
+
+async def _iade_bildir(uid, yazi):
+    try:
+        await (await bot.fetch_user(uid)).send(yazi)
+    except discord.HTTPException:
+        pass
+
+
+def _iade_yap(uid, miktar):
+    """Parayı verir, aboneliği kapatır. Kayıt yoksa False (iki kez iade olmaz)."""
+    u, a = str(uid), _iade_kayit(uid)
+    if not a:
+        return False
+    v62, v20 = sys.modules["v62"], sys.modules["v20"]
+    v62.veri["ab"].pop(u)
+    v62.kaydet()
+    if miktar:
+        sys.modules["v15"].eko_ekle(0, uid, miktar)
+    if a.get("onceki") is None:
+        v20.veri["genel"].pop(u, None)
+        v20.veri["gk"].pop(u, None)
+    else:
+        v20.veri["genel"][u] = a["onceki"]
+        if a.get("onceki_k") is not None:
+            v20.veri["gk"][u] = a["onceki_k"]
+    v20.isaretle20()
+    return True
+
+
+class IadeMiktar(discord.ui.Modal, title="İadeyi onayla"):
+    def __init__(self, uid, odenen):
+        super().__init__()
+        self.uid = uid
+        self.miktar = discord.ui.TextInput(label="Geri verilecek coin", default=str(odenen), max_length=9)
+        self.add_item(self.miktar)
+
+    async def on_submit(self, interaction):
+        n = str(self.miktar).strip()
+        if not n.isdecimal():
+            return await interaction.response.send_message("Sadece sayı yaz.", ephemeral=True)
+        if str(self.uid) not in iade_talep or not _iade_yap(self.uid, int(n)):
+            return await interaction.response.send_message("Bu talep kapanmış ya da abonelik yok.", ephemeral=True)
+        iade_talep.pop(str(self.uid))
+        _iade_yaz()
+        await interaction.response.edit_message(content=f"✅ <@{self.uid}> onaylandı, {n} 🪙 iade edildi.", view=None)
+        await _iade_bildir(self.uid, f"✅ Premium iaden onaylandı: **{n} 🪙** cüzdanına yatırıldı, premium kapatıldı.")
+
+
+class IadeKarar(discord.ui.DynamicItem[discord.ui.Button], template=r"iade:(?P<karar>onay|red):(?P<uid>\d+)"):
+    def __init__(self, karar, uid):
+        self.karar, self.uid = karar, uid
+        super().__init__(discord.ui.Button(
+            label="Onayla" if karar == "onay" else "Reddet", custom_id=f"iade:{karar}:{uid}",
+            style=discord.ButtonStyle.success if karar == "onay" else discord.ButtonStyle.danger))
+
+    @classmethod
+    async def from_custom_id(cls, interaction, item, match):
+        return cls(match["karar"], int(match["uid"]))
+
+    async def callback(self, interaction):
+        if not await bot.is_owner(interaction.user) or str(self.uid) not in iade_talep:
+            return await interaction.response.send_message("Bu talep kapanmış.", ephemeral=True)
+        if self.karar == "onay":
+            a = _iade_kayit(self.uid) or {}
+            return await interaction.response.send_modal(IadeMiktar(self.uid, a.get("odenen", 0)))
+        iade_talep.pop(str(self.uid))
+        _iade_yaz()
+        await interaction.response.edit_message(content=f"❌ <@{self.uid}> talebi reddedildi.", view=None)
+        await _iade_bildir(self.uid, "❌ Premium iade talebin reddedildi.")
+
+
+class SikayetModal(discord.ui.Modal, title="Şikayet kutusu"):
+    neden = discord.ui.TextInput(label="Neden iade istiyorsun?", style=discord.TextStyle.paragraph, max_length=800)
+
+    async def on_submit(self, interaction):
+        uid, a = interaction.user.id, _iade_kayit(interaction.user.id)
+        if not a or str(uid) in iade_talep:
+            return await interaction.response.send_message("Aktif aboneliğin yok ya da talebin zaten bekliyor.")
+        await interaction.response.defer()
+        sahip = (await bot.application_info()).owner
+        view = discord.ui.View(timeout=None)
+        view.add_item(IadeKarar("onay", uid))
+        view.add_item(IadeKarar("red", uid))
+        iade_talep[str(uid)] = str(self.neden)
+        _iade_yaz()
+        await sahip.send(f"📮 **Premium iade talebi**: <@{uid}> (`{uid}`)\nSon ödeme: **{a.get('odenen', 0)} 🪙** "
+                         f"(0 ise X Coin ya da otomatik yenileme), tarih <t:{int(a.get('alim', 0))}:f>\n> {str(self.neden)}",
+                         view=view, allowed_mentions=discord.AllowedMentions.none())
+        await interaction.followup.send("📨 Talebin iletildi. **24 saat** içinde dönüş yapılacak.")
+
+
+class SikayetView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(label="Şikayet kutusu", emoji="📮", custom_id="iade:sikayet", style=discord.ButtonStyle.primary)
+    async def ac(self, interaction, button):
+        await interaction.response.send_modal(SikayetModal())
+
+
+@bot.listen("on_message")
+async def _iade_dm(mesaj):
+    if mesaj.guild is None and not mesaj.author.bot and re.match(r"\s*premium\s*i(̇)?ades?i?\b", mesaj.content.lower()):
+        await mesaj.channel.send("Premium iadesi için şikayet kutusuna bas.", view=SikayetView())
+
+
+@bot.listen("on_ready")
+async def _iade_butonlari():
+    bot.add_view(SikayetView())
+    bot.add_dynamic_items(IadeKarar)
+
+
 # ---- AI komut yardımı ----
 import math
 import os
